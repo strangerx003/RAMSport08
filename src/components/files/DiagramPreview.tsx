@@ -9,7 +9,7 @@ type DiagramPreviewProps = {
   state: DiagramState;
 };
 
-const BLOCK_WIDTH = 196;
+const BLOCK_WIDTH = 220;
 const BLOCK_HEIGHT = 154;
 const GATE_WIDTH = 54;
 const GATE_HEIGHT = 60;

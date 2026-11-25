@@ -21,7 +21,7 @@ type EventType = "event top" | "event intermediate" | "event basic";
 type Analysis = { probability: number; formula: string; topEvent: string; failureRate: number; mtbf: number; mttr: number; availability: number; cutSets: string[][]; cutSetsSupported: boolean } | null;
 
 const EMPTY: DiagramState = { nodes: [], edges: [] };
-const EVENT_WIDTH = 196;
+const EVENT_WIDTH = 220;
 const EVENT_HEIGHT = 154;
 const GATE_WIDTH = 54;
 const GATE_HEIGHT = 60;
@@ -47,11 +47,11 @@ function StandardEventGraphic({ type, title, description, repeated, probability 
   const label = basic ? (repeated ? "BASIC + REP" : "BASIC") : type === "event top" ? "TOP EVENT" : "INTERMEDIATE";
   return <span className={`fta-standard-event ${type.replaceAll(" ", "-")}`}>
     <strong title={description}>{description}</strong>
-    <svg viewBox="0 0 196 78" role="img" aria-label={`${label}: ${title}`}>
-      {basic ? <circle cx="98" cy="39" r="34"/> : <rect x="22" y="8" width="152" height="62" rx="2"/>}
-      <rect className="symbol-label-band" x="34" y="29" width="128" height="22" rx="1"/>
-      <text x="98" y="44">Q = {formatProbability(probability)}</text>
-      {repeated && <><rect className="repeat-mark" x="151" y="8" width="18" height="18"/><text className="repeat-text" x="160" y="21">R</text></>}
+    <svg viewBox="0 0 220 100" role="img" aria-label={`${label}: ${title}`}>
+      {basic ? <circle cx="110" cy="50" r="43"/> : <rect x="22" y="8" width="176" height="84" rx="2"/>}
+      <rect className="symbol-label-band" x="42" y="39" width="136" height="22" rx="1"/>
+      <text x="110" y="54">Q = {formatProbability(probability)}</text>
+      {repeated && <><rect className="repeat-mark" x="175" y="8" width="18" height="18"/><text className="repeat-text" x="184" y="21">R</text></>}
     </svg>
     <small>{title} · {label}</small>
   </span>;

@@ -11,25 +11,12 @@ import {
   type SparesDocument,
   type SparesInputs,
 } from "@/engine/spares";
-import type { LccPeriodKey } from "@/engine/lcc";
 import { isSparesDocument, loadProjectRegister, readSpares, saveSpares, type Asset } from "@/data/workspace";
 import { loadDocument, queueDocumentSave, saveDocument } from "@/services/documents/client";
 import { Icons } from "@/lib/icons";
 import { ModuleKpis } from "@/components/layout/header-kpis";
 import SaveDialog from "@/components/documents/SaveDialog";
 import type { ExportRow } from "@/components/reporting/ExportDialog";
-
-const PERIOD_OPTIONS: { key: LccPeriodKey; label: string }[] = [
-  { key: "day", label: "1 day" },
-  { key: "month", label: "1 month" },
-  { key: "months6", label: "6 months" },
-  { key: "year", label: "1 year" },
-  { key: "years5", label: "5 years" },
-  { key: "years10", label: "10 years" },
-  { key: "years20", label: "20 years" },
-  { key: "years35", label: "35 years" },
-  { key: "custom", label: "Custom" },
-];
 
 function defaultDocument(): SparesDocument {
   return { formulaVersion: "spares-en50126-3-v1", inputs: { ...DEFAULT_SPARES_INPUTS }, items: [] };
@@ -55,7 +42,6 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
   const [notice, setNotice] = useState("");
   const hydratedPath = useRef<string | null>(null);
   const autoSeeded = useRef(false);
-  const [periodKey, setPeriodKey] = useState<LccPeriodKey>("year");
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
@@ -113,7 +99,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
     return () => { active = false; };
   }, [documentPath]);
 
-  const analysis = useMemo(() => analyzeSpares(record, periodKey), [record, periodKey]);
+  const analysis = useMemo(() => analyzeSpares(record), [record]);
   const resultsById = useMemo(() => new Map(analysis.items.map(item => [item.id, item])), [analysis]);
 
   useEffect(() => {
@@ -261,7 +247,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
           </select>
         </label>
 
-        <label className="spares-inline-field">Protection d
+        <label className="spares-inline-field">Coverage period (days)
           <input type="number" min="1" step="1" value={String(record.inputs.defaultProtectionPeriodDays)} onChange={event => updateOptions({ defaultProtectionPeriodDays: numberValue(event.target.value, 1) })} placeholder="e.g. 365"/>
         </label>
 
@@ -415,43 +401,14 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
           <section className="spares-results-panel spares-summary">
             {analysis.ok ? (
               <>
-                <div className="spares-period-table">
-                  <h3>Spares LCC by selectable period</h3>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Period</th>
-                        <th>Years</th>
-                        <th>Undiscounted</th>
-                        <th>NPV</th>
-                        <th>EAC</th>
-                        <th>per hour</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {analysis.periods.map(period => (
-                        <tr key={period.key}>
-                          <td>{period.label}</td>
-                          <td>{period.years.toFixed(2)}</td>
-                          <td>{formatCurrency(period.undiscounted)}</td>
-                          <td>{formatCurrency(period.npv)}</td>
-                          <td>{formatCurrency(period.eac)}</td>
-                          <td>{formatCurrency(period.costPerOperatingHour)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
                 <div className="spares-criticality">
-                  <h3>Criticality breakdown</h3>
+                  <h3>Required stock by criticality</h3>
                   <table>
                     <thead>
                       <tr>
                         <th>Criticality</th>
                         <th>Items</th>
-                        <th>Recommended Spares</th>
-                        <th>NPV ({record.inputs.currency})</th>
+                        <th>Required stock</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -460,7 +417,6 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                           <td>{group.label}</td>
                           <td>{group.items}</td>
                           <td>{group.spares.toFixed(1)}</td>
-                          <td>{formatCurrency(group.npv)}</td>
                         </tr>
                       ))}
                     </tbody>

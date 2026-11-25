@@ -18,7 +18,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, Con
 type Mode = "rbd" | "fta";
 type GateType = "gate and" | "gate or" | "gate xor" | "gate not";
 const blankDiagram: DiagramState = { nodes: [], edges: [] };
-const BLOCK_WIDTH = 196;
+const BLOCK_WIDTH = 220;
 const BLOCK_HEIGHT = 154;
 
 function engineeringNumber(value: number) {
