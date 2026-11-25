@@ -250,7 +250,7 @@ assert.match(fmecaWorkbench, /SaveDialog/, "The FMECA workbench must save throug
 assert.match(fmecaWorkbench, /"fmea"/, "The FMECA workbench must offer the FMEA view");
 assert.match(fmecaWorkbench, /"fmeca"/, "The FMECA workbench must offer the FMECA view");
 assert.match(fmecaWorkbench, /await readFmeca\(\)/, "The FMECA workbench must hydrate from the server");
-assert.match(fmecaWorkbench, /Risk distribution/, "The FMECA workbench must show automatic EN 50126 risk results");
+assert.match(fmecaWorkbench, /fmeca-matrix/, "The FMECA workbench must show the EN 50126 risk matrix");
 assert.match(fmecaPage, /exportColumns/, "The FMECA export must drop Cm/Cr columns in qualitative FMEA mode");
 
 assert.match(workspaceData, /weibull-iec61649-v1/, "Saved Weibull documents must carry a formula version");
@@ -380,8 +380,7 @@ assert.match(api, /spares: "\.spares"/, "The save-location record must remember 
 assert.match(api, /lcc-pm-iec60300-3-3-v1/, "New LCC-PM files must start from the LCC-PM document shape");
 assert.match(api, /lcc-cm-iec60300-3-3-v1/, "New LCC-CM files must start from the LCC-CM document shape");
 assert.match(api, /spares-en50126-3-v1/, "New spares files must start from the spares document shape");
-assert.match(appShell, /href: "\/lcc-pm", label: "LCC-PM"/, "The sidebar must link to the LCC-PM module");
-assert.match(appShell, /href: "\/lcc-cm", label: "LCC-CM"/, "The sidebar must link to the LCC-CM module");
+assert.match(appShell, /href: "\/lcc", label: "LCC"/, "The sidebar must present one unified LCC module");
 assert.match(appShell, /href: "\/spare-parts"/, "The sidebar must link to the spares module");
 assert.match(appShell, /href: "\/rcil", label: "RCIL"/, "The sidebar must link to the RCIL development page");
 assert.match(appShell, /href: "\/scil", label: "SCIL"/, "The sidebar must link to the SCIL development page");

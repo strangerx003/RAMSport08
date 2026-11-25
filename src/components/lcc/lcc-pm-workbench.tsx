@@ -473,6 +473,34 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
           <section className="lcc-pm-results-panel lcc-summary">
             {analysis.ok ? (
               <>
+                <div className="lcc-pm-period-table">
+                  <h3>LCC by selectable period</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Period</th>
+                        <th>Years</th>
+                        <th>Undiscounted</th>
+                        <th>NPV</th>
+                        <th>EAC</th>
+                        <th>per hour</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analysis.periods.map(period => (
+                        <tr key={period.key}>
+                          <td>{period.label}</td>
+                          <td>{period.years.toFixed(2)}</td>
+                          <td>{formatCurrency(period.undiscounted)}</td>
+                          <td>{formatCurrency(period.npv)}</td>
+                          <td>{formatCurrency(period.eac)}</td>
+                          <td>{formatCurrency(period.costPerOperatingHour)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
                 <div className="lcc-pm-categories">
                   <h3>Cost breakdown (NPV)</h3>
                   <table>

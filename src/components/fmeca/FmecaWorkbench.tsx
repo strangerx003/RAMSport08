@@ -19,6 +19,7 @@ import {
 } from "@/engine/fmeca";
 import {
   en50126FrequencyDef,
+  en50126RiskLevel,
   en50126RiskLevelDef,
   en50126SeverityDef,
   EN50126_RISK_LEVELS,
@@ -503,6 +504,33 @@ export default function FmecaWorkbench({ documentPath, onReportChange, onModeCha
         </div>
 
         <aside className="fmeca-side">
+          <section className="fmeca-card">
+            <h3>EN 50126 risk matrix</h3>
+            <p className="fmeca-card-note">Safety severity S1–S5 against frequency class. Counts show recorded modes; the cell colour is the EN 50126-1 Annex C risk tier.</p>
+            <div className="fmeca-matrix-wrap">
+              <table className="fmeca-matrix">
+                <thead>
+                  <tr><th>Sev</th>{FMECA_FREQUENCIES.map(frequency => <th key={frequency.value} title={`${frequency.label} — ${frequency.range}`}>{frequency.short}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {FMECA_SEVERITIES.map(severity => (
+                    <tr key={severity.value} className={`sev-${severity.value}`}>
+                      <th title={severity.description}>{severity.value}</th>
+                      {FMECA_FREQUENCIES.map(frequency => {
+                        const level = en50126RiskLevel(severity.value, frequency.value);
+                        const count = analysis.matrix[severity.value][frequency.value];
+                        return <td key={frequency.value} className={`risk-${level} ${count > 0 ? "filled" : ""}`} title={`${severity.label} — ${frequency.label} — ${riskLabel(level)}`}>{count || ""}</td>;
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="fmeca-risk-legend">
+              {EN50126_RISK_LEVELS.map(level => <li key={level.value} className={`risk-${level.value}`} title={level.description}><i/>{level.label}</li>)}
+            </ul>
+          </section>
+
           <section className="fmeca-card">
             <h3>Risk distribution</h3>
             <table className="fmeca-mini-table">

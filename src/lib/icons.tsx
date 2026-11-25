@@ -27,7 +27,6 @@ export const Icons = {
   download: (p: IconProps) => <Icon {...p}><path d="M12 3v13m0 0 5-5m-5 5-5-5M4 19v2h16v-2"/></Icon>,
   save: (p: IconProps) => <Icon {...p}><path d="M5 3h12l3 3v15H4V3h1Z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/></Icon>,
   chevron: (p: IconProps) => <Icon {...p}><path d="m9 18 6-6-6-6"/></Icon>,
-  menu: (p: IconProps) => <Icon {...p}><path d="M4 7h16M4 12h16M4 17h16"/></Icon>,
   more: (p: IconProps) => <Icon {...p}><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></Icon>,
   logout: (p: IconProps) => <Icon {...p}><path d="M10 17l5-5-5-5M15 12H3M14 3h7v18h-7"/></Icon>,
   pointer: (p: IconProps) => <Icon {...p}><path d="m5 3 14 9-7 2-3 7L5 3Z"/><path d="m12 14 5 5"/></Icon>,
