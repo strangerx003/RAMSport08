@@ -2,8 +2,8 @@
 import { saveCloudConnection, type CloudConnection } from "./cloud-auth";
 import { refreshCloudTokens } from "./cloud-provider";
 
-export type CloudFileMap = Record<string, { kind: "dir" | "file"; modified: string; content?: string }>;
-type RemoteItem = { id: string; name: string; folder: boolean; modified: string };
+export type CloudFileMap = Record<string, { kind: "dir" | "file"; modified: string; created?: string; content?: string }>;
+type RemoteItem = { id: string; name: string; folder: boolean; modified: string; created?: string };
 const driveFolderMime = "application/vnd.google-apps.folder";
 
 type RefreshedTokens = Awaited<ReturnType<typeof refreshCloudTokens>>;
@@ -37,11 +37,11 @@ function api(connection: CloudConnection, path: string) { return connection.prov
 async function children(connection: CloudConnection, parentId: string): Promise<RemoteItem[]> {
   if (connection.provider === "google") {
     const query = encodeURIComponent(`'${parentId.replaceAll("'", "\\'")}' in parents and trashed=false`);
-    const data = await request(connection, api(connection, `files?q=${query}&fields=files(id,name,mimeType,modifiedTime)&pageSize=1000`)).then(response => response.json() as Promise<{ files?: { id: string; name: string; mimeType: string; modifiedTime?: string }[] }>);
-    return (data.files ?? []).map(item => ({ id: item.id, name: item.name, folder: item.mimeType === driveFolderMime, modified: item.modifiedTime ?? new Date(0).toISOString() }));
+    const data = await request(connection, api(connection, `files?q=${query}&fields=files(id,name,mimeType,createdTime,modifiedTime)&pageSize=1000`)).then(response => response.json() as Promise<{ files?: { id: string; name: string; mimeType: string; createdTime?: string; modifiedTime?: string }[] }>);
+    return (data.files ?? []).map(item => ({ id: item.id, name: item.name, folder: item.mimeType === driveFolderMime, created: item.createdTime, modified: item.modifiedTime ?? new Date(0).toISOString() }));
   }
-  const data = await request(connection, api(connection, `items/${parentId}/children?$select=id,name,folder,lastModifiedDateTime&$top=999`)).then(response => response.json() as Promise<{ value?: { id: string; name: string; folder?: object; lastModifiedDateTime?: string }[] }>);
-  return (data.value ?? []).map(item => ({ id: item.id, name: item.name, folder: Boolean(item.folder), modified: item.lastModifiedDateTime ?? new Date(0).toISOString() }));
+  const data = await request(connection, api(connection, `items/${parentId}/children?$select=id,name,folder,createdDateTime,lastModifiedDateTime&$top=999`)).then(response => response.json() as Promise<{ value?: { id: string; name: string; folder?: object; createdDateTime?: string; lastModifiedDateTime?: string }[] }>);
+  return (data.value ?? []).map(item => ({ id: item.id, name: item.name, folder: Boolean(item.folder), created: item.createdDateTime, modified: item.lastModifiedDateTime ?? new Date(0).toISOString() }));
 }
 async function createFolder(connection: CloudConnection, parentId: string, name: string) {
   if (connection.provider === "google") return request(connection, api(connection, "files"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, mimeType: driveFolderMime, parents: [parentId] }) }).then(response => response.json() as Promise<{ id: string }>).then(item => item.id);
@@ -58,7 +58,7 @@ async function findPath(connection: CloudConnection, path: string[], createFolde
   return current;
 }
 async function walk(connection: CloudConnection, parentId: string, prefix: string, output: CloudFileMap): Promise<void> {
-  for (const item of await children(connection, parentId)) { const path = prefix ? `${prefix}/${item.name}` : item.name; output[path] = { kind: item.folder ? "dir" : "file", modified: item.modified }; if (item.folder) await walk(connection, item.id, path, output); }
+  for (const item of await children(connection, parentId)) { const path = prefix ? `${prefix}/${item.name}` : item.name; output[path] = { kind: item.folder ? "dir" : "file", created: item.created ?? item.modified, modified: item.modified }; if (item.folder) await walk(connection, item.id, path, output); }
 }
 export async function listCloudFiles(connection: CloudConnection) { const map: CloudFileMap = {}; await walk(connection, connection.rootId, "", map); return map; }
 async function fileItem(connection: CloudConnection, path: string) {

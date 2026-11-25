@@ -211,7 +211,7 @@ export default function AppShell({ children, title, documentName, document, eyeb
 
   return <AppDialogProvider><div className={`app-layout${hideHeader ? " no-page-header" : ""}${navCollapsed ? " nav-collapsed" : ""}`}>
     <aside className="sidebar">
-      <div className="brand"><BrandLogo className="brand-logo-mark"/><div><strong>RAMSport</strong><span>Engineering Suite</span></div><button className="navigation-toggle" type="button" onClick={() => setNavCollapsed(value => !value)} aria-label={navCollapsed ? "Show navigation" : "Hide navigation"} title={navCollapsed ? "Show navigation" : "Hide navigation"}><Icons.chevron/></button></div>
+      <div className="brand"><BrandLogo className="brand-logo-mark"/><div><strong>RAMSport</strong><span>Engineering Suite</span></div><button className="navigation-toggle" type="button" onClick={() => setNavCollapsed(value => !value)} aria-label={navCollapsed ? "Expand navigation" : "Compact navigation"} title={navCollapsed ? "Expand navigation" : "Compact navigation"}><span className="navigation-menu-icon" aria-hidden="true"><i/><i/><i/></span></button></div>
       <button className="sidebar-search command-search" onClick={() => setSearchOpen(value => !value)} aria-expanded={searchOpen}><Icons.search/><span>Search files and tools</span><kbd>Ctrl K</kbd></button>
       {searchOpen && <section className="sidebar-command-panel" aria-label="Search files and tools">
         <label><Icons.search/><input autoFocus value={navSearch} onChange={event => setNavSearch(event.target.value)} placeholder="Type to search…"/></label>
@@ -229,7 +229,6 @@ export default function AppShell({ children, title, documentName, document, eyeb
       })}</nav>
       <div className="sidebar-spacer"/>
     </aside>
-    {navCollapsed && <button className="navigation-restore" type="button" onClick={() => setNavCollapsed(false)} aria-label="Show navigation" title="Show navigation"><Icons.chevron/></button>}
     <main className="main-area">
       <header className="topbar">
         <Breadcrumb className="document-path"><BreadcrumbList>{pathCrumbs}</BreadcrumbList></Breadcrumb>

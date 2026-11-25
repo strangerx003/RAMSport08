@@ -872,6 +872,7 @@ export default function FileManager() {
         {!loading && displayEntries.length > 0 && view === "details" && <div className="fb-columns" aria-hidden="true">
           <span>Name</span>
           <span className="fb-col-type">Type</span>
+          <span className="fb-col-created">Date created</span>
           <span className="fb-col-modified">Modified</span>
         </div>}
 

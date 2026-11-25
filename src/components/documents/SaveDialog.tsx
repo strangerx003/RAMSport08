@@ -61,6 +61,9 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [newProjectName, setNewProjectName] = useState("");
+  const [creatingProject, setCreatingProject] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -71,6 +74,8 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
     setName(defaultName);
     setNewFolderOpen(false);
     setNewFolderName("");
+    setNewProjectOpen(false);
+    setNewProjectName("");
     void (async () => {
       try {
         const response = await fetch("/api/files", { cache: "no-store" });
@@ -146,6 +151,23 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
     }
   }
 
+  async function createProject() {
+    const name = newProjectName.trim();
+    if (!name) { setError("Enter a project name."); return; }
+    setCreatingProject(true);
+    setError("");
+    try {
+      const response = await fetch("/api/files", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create-project", name }) });
+      const payload = await readJson<{ relativePath?: string }>(response);
+      if (!payload.relativePath) throw new Error("The project could not be created.");
+      await reloadEntries(payload.relativePath);
+      setNewProjectName("");
+      setNewProjectOpen(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The project could not be created.");
+    } finally { setCreatingProject(false); }
+  }
+
   async function save() {
     if (!folder) { setError("Choose a project folder before saving."); return; }
     if (!fileName) { setError("Enter a file name."); return; }
@@ -191,7 +213,7 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
           <strong>Workspace</strong>
           <button type="button" className={!folder ? "active" : ""} onClick={() => setFolder("")}><Icons.grid/><span>All projects</span></button>
           {projects.map(project => <button type="button" key={project.path} className={folder === project.path ? "active" : ""} onClick={() => setFolder(project.path)} title={project.path}><Icons.folder/><span>{project.name}</span></button>)}
-          {!loading && !projects.length && <p>No projects yet. Create one in Files first.</p>}
+          <button type="button" className="save-dialog-newproject-toggle" onClick={() => { setNewProjectOpen(value => !value); setError(""); }} disabled={creatingProject}><Icons.plus/><span>New project</span></button>
         </aside>
 
         <div className="save-dialog-main">
@@ -205,6 +227,11 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
           </nav>
 
           <div className="save-dialog-folderbar">
+            {newProjectOpen && <form className="save-dialog-newfolder" onSubmit={event => { event.preventDefault(); void createProject(); }}>
+              <input value={newProjectName} onChange={event => { setNewProjectName(event.target.value); setError(""); }} placeholder="Project name" disabled={creatingProject} aria-label="New project name" autoFocus/>
+              <button type="submit" disabled={creatingProject || !newProjectName.trim()}>{creatingProject ? "Creating…" : "Create project"}</button>
+              <button type="button" onClick={() => { setNewProjectOpen(false); setNewProjectName(""); }} disabled={creatingProject}>Cancel</button>
+            </form>}
             <button type="button" className="save-dialog-newfolder-toggle" onClick={() => { setNewFolderOpen(value => !value); setError(""); }} disabled={!folder || creatingFolder} title={folder ? "Create a folder in this location" : "Choose a project folder first"}>
               <Icons.folder/><span>New folder</span>
             </button>

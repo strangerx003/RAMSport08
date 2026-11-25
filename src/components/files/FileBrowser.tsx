@@ -252,6 +252,7 @@ export default function FileBrowser({
           {renameInput(entry)}
         </span>
         <span className="fb-cell fb-type"><span className="fb-type-pill">{TYPE_SHORT_LABELS[entry.type]}</span></span>
+        <span className="fb-cell fb-created">{formatModified(entry.created ?? entry.modified)}</span>
         <span className="fb-cell fb-modified">{formatModified(entry.modified)}</span>
       </div>;
     }
@@ -294,6 +295,7 @@ export default function FileBrowser({
             {folder && <ChevronRight className="fb-open-hint" aria-hidden="true"/>}
           </span>
           <span className="fb-cell fb-type"><span className="fb-type-pill">{TYPE_SHORT_LABELS[entry.type]}</span></span>
+          <span className="fb-cell fb-created">{formatModified(entry.created ?? entry.modified)}</span>
           <span className="fb-cell fb-modified">{formatModified(entry.modified)}</span>
         </button>
       </ContextMenuTrigger>

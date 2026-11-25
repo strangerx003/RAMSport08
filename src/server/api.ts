@@ -158,13 +158,14 @@ async function appendAudit(user: StoredUser, action: string, resource: string, o
 /* File tree                                                                   */
 /* -------------------------------------------------------------------------- */
 
-type StoredFile = { kind: "dir" | "file"; modified: string; content?: string };
+type StoredFile = { kind: "dir" | "file"; modified: string; created?: string; content?: string };
 type FileMap = Record<string, StoredFile>;
 type FileNode = {
   name: string;
   path: string;
   type: "project" | "folder" | "rbd" | "fta" | "data" | "weibull" | "mil217f" | "fmeca" | "lccpm" | "lcccm" | "spares";
   modified: string;
+  created?: string;
   size?: number;
   children?: FileNode[];
 };
@@ -352,6 +353,7 @@ function buildTree(map: FileMap): FileNode[] {
       path,
       type: entry.kind === "dir" ? (segments.length === 1 ? "project" : "folder") : fileType(name),
       modified: entry.modified,
+      created: entry.created ?? entry.modified,
     };
     if (entry.kind === "file") node.size = byteLength(entry.content ?? "");
     else node.children = [];
@@ -620,7 +622,7 @@ async function createEntry(request: Request, user: StoredUser): Promise<Response
       if (siblingNameTaken(map, "", name)) throw new ApiError(409, "A project with that name already exists.");
       // A project is just a folder. The user creates the documents and
       // sub-folders they need from the file manager, like in Explorer.
-      map[name] = { kind: "dir", modified: now };
+      map[name] = { kind: "dir", modified: now, created: now };
       return { relativePath: name, audit: "project.create" };
     }
 
@@ -636,6 +638,7 @@ async function createEntry(request: Request, user: StoredUser): Promise<Response
       map[target] = {
         kind: "file",
         modified: now,
+        created: now,
         content: `${JSON.stringify(DOCUMENT_TEMPLATES[requestedKind.kind])}\n`,
       };
       touchParents(map, target, now);
@@ -648,7 +651,7 @@ async function createEntry(request: Request, user: StoredUser): Promise<Response
       const name = safeName(payload?.name);
       const target = `${parent}/${name}`;
       if (siblingNameTaken(map, parent, name)) throw new ApiError(409, "A file or folder with that name already exists.");
-      map[target] = { kind: "dir", modified: now };
+      map[target] = { kind: "dir", modified: now, created: now };
       touchParents(map, target, now);
       return { relativePath: target, audit: "project.folder.create" };
     }
@@ -767,7 +770,7 @@ async function writeDocument(request: Request, user: StoredUser): Promise<Respon
   await updateFiles(accountId, map => {
     const parent = parentOf(path);
     if (!parent || map[parent]?.kind !== "dir") throw badRequest("The folder no longer exists.");
-    map[path] = { kind: "file", modified: now, content: text };
+    map[path] = { kind: "file", modified: now, created: map[path]?.created ?? now, content: text };
     touchParents(map, path, now);
   });
 

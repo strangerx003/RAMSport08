@@ -3,6 +3,7 @@ export type FileEntry = {
   path: string;
   type: "project" | "folder" | "rbd" | "fta" | "data" | "weibull" | "mil217f" | "fmeca" | "lccpm" | "lcccm" | "spares";
   modified: string;
+  created?: string;
   size?: number;
   children?: FileEntry[];
 };
