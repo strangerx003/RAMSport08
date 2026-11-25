@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: "RAMSport — RAMS engineering workbench",
   description: "Reliability, availability, maintainability and safety workbench for RBD and FTA analysis",
   applicationName: "RAMSport",
-  icons: { icon: withBasePath("/brand-mark.svg") },
+  icons: { icon: withBasePath("/brand/ramsport-logo.png") },
 };
 
 export const viewport: Viewport = {

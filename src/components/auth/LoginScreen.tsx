@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Icons } from "@/lib/icons";
 import { Card } from "@/components/ui/card";
 import { primeAccountSession } from "@/services/auth/session";
+import BrandLogo from "@/components/brand/BrandLogo";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -52,7 +53,7 @@ export default function LoginScreen() {
 
   return <main className="login-page">
     <section className="login-visual">
-      <Link className="login-brand" href="/" aria-label="RAMSport home"><div className="brand-mark">R</div><div><strong>RAMSport</strong><span>Engineering Suite</span></div></Link>
+      <Link className="login-brand" href="/" aria-label="RAMSport home"><BrandLogo className="brand-logo-mark"/><div><strong>RAMSport</strong><span>Engineering Suite</span></div></Link>
       <div className="visual-copy">
         <span className="secure-pill"><Icons.shield/> Engineering confidence, built in</span>
         <h1>Reliability decisions.<br/><em>Clearly connected.</em></h1>
@@ -65,7 +66,7 @@ export default function LoginScreen() {
     <section className="login-panel">
       <Card className="login-card"><form onSubmit={submit}>
         <Link className="login-back" href="/">← Back to overview</Link>
-        <Link className="mobile-brand" href="/" aria-label="RAMSport home"><div className="brand-mark">R</div><strong>RAMSport</strong></Link>
+        <Link className="mobile-brand" href="/" aria-label="RAMSport home"><BrandLogo className="brand-logo-mark"/><strong>RAMSport</strong></Link>
         <p className="eyebrow">SECURE ACCESS</p><h2>Welcome back</h2><p className="muted">Sign in to continue to RAMSport.</p>
         <label>Username<input value={username} onChange={event => setUsername(event.target.value)} placeholder="Enter your username" autoComplete="username" autoFocus/></label>
         <label>Password<div className="password-field"><input type={showPassword ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password"/><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Hide" : "Show"}</button></div></label>

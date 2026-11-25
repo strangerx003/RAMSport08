@@ -393,6 +393,10 @@ body{font-size:14px!important;line-height:1.5}
 .library-card strong,.workbench-node strong{font-size:13px!important}.library-card span,.workbench-node small,.node-metrics,.workbench-inspector>label,.inspector-selection small{font-size:var(--supporting-size)!important}.library-card small{font-size:10.5px!important}.node-kind,.inspector-selection span,.inspector-heading span{font-size:10.5px!important}
 :is(.fmeca-workbench,.mil217f-workbench,.weibull-workbench,.lcc-pm-workbench,.lcc-cm-workbench,.spares-workbench) :is(small,.hint,.note,.help-text){font-family:var(--ui-font)!important;font-size:var(--supporting-size)!important}
 
+/* Approved RAMSport mark: a transparent asset, usable on both light and dark
+   surfaces without a white tile or a placeholder letter. */
+.brand-logo{display:block;flex:none;object-fit:contain;background:transparent}.brand-logo-mark{width:40px;height:40px}.brand-logo-small{width:30px;height:30px}.login-brand .brand-logo-mark,.mobile-brand .brand-logo-mark{width:38px;height:38px}.nova-mark.brand-logo{width:38px;height:38px;border-radius:0;background:transparent;overflow:visible}
+
 /* The navigation can be tucked away without taking working width from a module. */
 .navigation-toggle{width:28px;height:28px;margin-left:auto;display:grid;place-items:center;flex:none;border:1px solid rgba(255,255,255,.16);border-radius:5px;background:transparent;color:#b9cedb;cursor:pointer}.navigation-toggle:hover{background:rgba(255,255,255,.1);color:#fff}.navigation-toggle svg{width:15px;height:15px}.app-layout.nav-collapsed{grid-template-columns:44px minmax(0,1fr)}.app-layout.nav-collapsed .sidebar{transform:translateX(-192px)}.app-layout.nav-collapsed .sidebar .navigation-toggle{position:absolute;right:8px;top:18px;z-index:31;transform:rotate(180deg);background:#123148;border-color:#24506b;color:#fff}.sidebar{transition:transform .2s ease}.main-area{transition:margin .2s ease}
 

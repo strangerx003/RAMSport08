@@ -8,6 +8,7 @@ import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { STOCK_AVATARS, stockAvatarPath } from "@/lib/avatar-art";
 import { AccountSession, getAccountSession } from "@/services/auth/session";
+import BrandLogo from "@/components/brand/BrandLogo";
 
 type Profile = {
   accountId: string;
@@ -136,7 +137,7 @@ export default function ProfilePage() {
     }
   }
 
-  if (!session) return <div className="boot-screen"><div className="brand-mark small">R</div><span>Checking access…</span></div>;
+  if (!session) return <div className="boot-screen"><BrandLogo className="brand-logo-small"/><span>Checking access…</span></div>;
 
   const name = displayName || profile?.displayName || session.username;
   const role = profile?.role ?? session.role;

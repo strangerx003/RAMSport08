@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import BrandLogo from "@/components/brand/BrandLogo";
 import { FormEvent, useState } from "react";
 
 const audiences = [
@@ -46,7 +47,7 @@ export default function LandingPage() {
   return <div className="nova-page">
     <a className="nova-skip" href="#main">Skip to content</a>
     <header className="nova-nav-shell"><nav className="nova-nav" aria-label="Primary navigation">
-      <Link className="nova-brand" href="/"><span className="nova-mark"><i/><i/><i/></span><span><strong>RAMSport</strong><small>RAMS engineering workspace</small></span></Link>
+      <Link className="nova-brand" href="/"><BrandLogo className="nova-mark"/><span><strong>RAMSport</strong><small>RAMS engineering workspace</small></span></Link>
       <div id="landing-menu" className={`nova-links ${menuOpen ? "open" : ""}`}><a href="#application">Product</a><a href="#benefits">Why RAMSport</a><a href="#modules">Workspace modules</a><a href="#workflow">Working method</a><a href="#storage">Data ownership</a><a href="#contact">Contact</a></div>
       <div className="nova-actions"><Link href="/login">Sign in</Link><Link className="nova-button small" href="/login">Open RAMSport</Link><button className="nova-menu" onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="landing-menu" aria-label="Toggle navigation"><span/><span/></button></div>
     </nav></header>
@@ -70,6 +71,6 @@ export default function LandingPage() {
 
       <section className="nova-contact" id="contact"><div><p className="nova-kicker" id="standards">Built around recognised RAMS methods</p><h2>Discuss your RAMS work with the RAMSport team.</h2><p>Contact us about application access, subscriptions, demonstrations or project workflows.</p></div><form className="nova-contact-form" onSubmit={submitEnquiry}><label>Name<input name="name" minLength={2} maxLength={80} autoComplete="name" required/></label><label>Organisation <span>(optional)</span><input name="organisation" maxLength={120} autoComplete="organization"/></label><label className="wide">Email<input name="email" type="email" maxLength={254} autoComplete="email" required/></label><label className="wide">Enquiry<textarea name="query" rows={5} minLength={10} maxLength={3000} required/></label><button className="nova-button light" type="submit" disabled={contactState === "sending"}>{contactState === "sending" ? "Sending…" : "Submit enquiry"}</button>{contactMessage && <p className={`wide nova-contact-status ${contactState}`} role={contactState === "error" ? "alert" : "status"}>{contactMessage}</p>}</form></section>
     </main>
-    <footer className="nova-footer"><div className="nova-footer-lead"><div className="nova-brand"><span className="nova-mark"><i/><i/><i/></span><span><strong>RAMSport</strong><small>The port for RAMS engineering</small></span></div><h2>Connect the analysis.<br/>Keep the evidence.</h2><Link className="nova-button" href="/login">Open RAMSport</Link></div><div className="nova-footer-links"><div><strong>Workspace</strong><a href="#benefits">Why RAMSport</a><a href="#modules">Workspace modules</a><a href="#workflow">Working method</a></div><div><strong>Access</strong><Link href="/login">Sign in</Link><a href="#storage">Data ownership</a><a href="#contact">Contact</a></div><div><strong>Methods</strong><span>IEC 61078 RBD</span><span>IEC 61025 FTA</span><span>RAMS engineering</span></div></div><div className="nova-footer-bottom"><span>© 2026 RAMSport</span><p>A connected RAMS workspace for analysis and evidence.</p><a href="#main">Back to top</a></div></footer>
+    <footer className="nova-footer"><div className="nova-footer-lead"><div className="nova-brand"><BrandLogo className="nova-mark"/><span><strong>RAMSport</strong><small>The port for RAMS engineering</small></span></div><h2>Connect the analysis.<br/>Keep the evidence.</h2><Link className="nova-button" href="/login">Open RAMSport</Link></div><div className="nova-footer-links"><div><strong>Workspace</strong><a href="#benefits">Why RAMSport</a><a href="#modules">Workspace modules</a><a href="#workflow">Working method</a></div><div><strong>Access</strong><Link href="/login">Sign in</Link><a href="#storage">Data ownership</a><a href="#contact">Contact</a></div><div><strong>Methods</strong><span>IEC 61078 RBD</span><span>IEC 61025 FTA</span><span>RAMS engineering</span></div></div><div className="nova-footer-bottom"><span>© 2026 RAMSport</span><p>A connected RAMS workspace for analysis and evidence.</p><a href="#main">Back to top</a></div></footer>
   </div>;
 }

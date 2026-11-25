@@ -6,6 +6,7 @@ import AppShell from "@/components/layout/AppShell";
 import { Icons } from "@/lib/icons";
 import { AppDialogProvider, useAppDialog } from "@/components/ui/app-dialog";
 import { AccountSession, getAccountSession } from "@/services/auth/session";
+import BrandLogo from "@/components/brand/BrandLogo";
 import { createUser, isBuiltInAccount, listUsers, removeUser, StoredUser, USERS_UPDATED_EVENT } from "@/services/auth/users";
 
 function formatCreated(value: string) {
@@ -129,7 +130,7 @@ function AdminContent() {
     setNotice(`${target.email} can no longer sign in.`);
   }
 
-  if (!session || session.role !== "admin") return <div className="boot-screen"><div className="brand-mark small">R</div><span>Checking access…</span></div>;
+  if (!session || session.role !== "admin") return <div className="boot-screen"><BrandLogo className="brand-logo-small"/><span>Checking access…</span></div>;
 
   return (
     <AppShell title="User Management" eyebrow="ADMINISTRATION">
