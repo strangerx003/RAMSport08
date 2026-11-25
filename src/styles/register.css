@@ -147,7 +147,7 @@
    widens the column on drag, restores the default on double-click. */
 .register-table thead th .th-label {
   display: inline-block;
-  max-width: calc(100% - 8px);
+  max-width: calc(100% - 30px);
   padding-right: 6px;
   overflow: hidden;
   text-overflow: ellipsis;

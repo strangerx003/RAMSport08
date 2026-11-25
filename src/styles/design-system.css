@@ -15,6 +15,10 @@
   --ui-mono: "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
   --ui-size: 13.5px;
   --ui-leading: 1.55;
+  --table-header-size: 12px;
+  --table-cell-size: 13px;
+  --control-size: 12px;
+  --supporting-size: 11px;
 
   /* Surface palette */
   --ds-canvas: #f5f7fa;

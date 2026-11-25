@@ -12,6 +12,8 @@ import { Asset, isAssetList, readAssets, saveAssets, starterAssets } from "@/dat
 type ColumnKey = keyof Asset | "mtbf" | "availability" | "fit" | "filler";
 type FilterMode = "equals" | "contains" | "startsWith" | "blank" | "notBlank";
 type ColumnFilter = { mode: FilterMode; value: string };
+type SortDirection = "asc" | "desc";
+type SortState = { key: ColumnKey; direction: SortDirection } | null;
 
 /** Columns of the register grid. `width` is the default; every column can be
   *  resized by dragging the header edge (Excel-style) and double-clicking the
@@ -80,6 +82,7 @@ export default function DataRegister() {
   const [noticeKind, setNoticeKind] = useState<"success" | "error">("success");
   const [filterColumn, setFilterColumn] = useState<ColumnKey | null>(null);
   const [filters, setFilters] = useState<Partial<Record<ColumnKey, ColumnFilter>>>({});
+  const [sort, setSort] = useState<SortState>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   /** Live column widths, seeded from the defaults in `tableColumns`. Resizing
@@ -150,7 +153,19 @@ export default function DataRegister() {
     if (document?.path) queueDocumentSave(document.path, rows);
   }, [loadedPath, rows, document?.path]);
 
-  const filtered = useMemo(() => rows.filter(row => Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()) && Object.entries(filters).every(([key, filter]) => {
+  useEffect(() => {
+    if (!filterColumn) return;
+    const close = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest(".register-filter-menu, .register-filter")) setFilterColumn(null);
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setFilterColumn(null); };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", escape);
+    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", escape); };
+  }, [filterColumn]);
+
+  const filtered = useMemo(() => {
+    const matching = rows.filter(row => Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()) && Object.entries(filters).every(([key, filter]) => {
     if (!filter) return true;
     const value = valueFor(row, key as ColumnKey).trim().toLocaleLowerCase();
     const needle = filter.value.trim().toLocaleLowerCase();
@@ -160,7 +175,18 @@ export default function DataRegister() {
     if (filter.mode === "contains") return value.includes(needle);
     if (filter.mode === "startsWith") return value.startsWith(needle);
     return value === needle;
-  })), [rows, query, filters]);
+    }));
+    if (!sort) return matching;
+    const numericColumns: ColumnKey[] = ["qty", "lambda", "mttr", "mission", "mtbf", "fit", "availability"];
+    return [...matching].sort((first, second) => {
+      const firstValue = valueFor(first, sort.key);
+      const secondValue = valueFor(second, sort.key);
+      const comparison = numericColumns.includes(sort.key)
+        ? Number(firstValue.replace(/[,%]/g, "")) - Number(secondValue.replace(/[,%]/g, ""))
+        : firstValue.localeCompare(secondValue, undefined, { numeric: true, sensitivity: "base" });
+      return sort.direction === "asc" ? comparison : -comparison;
+    });
+  }, [rows, query, filters, sort]);
   const exportRows = useMemo(() => rows.map(row => Object.fromEntries(exportColumns.map(column => [column.key, valueFor(row, column.key)]))), [rows]);
 
   function valueFor(row: Asset, key: ColumnKey) {
@@ -253,9 +279,10 @@ export default function DataRegister() {
             if (column.key === "filler") return <th key="filler" className="filler" aria-hidden="true"/>;
             return <th key={column.key} className={column.computed ? "computed" : ""}>
               <span className="th-label">{column.label}</span>
-              <button type="button" className={`register-filter${filters[column.key] ? " active" : ""}`} aria-label={`Filter ${column.label}`} onClick={event => { event.stopPropagation(); setFilterColumn(current => current === column.key ? null : column.key); }}>▾</button>
-              {filterColumn === column.key && <div className="register-filter-menu" onClick={event => event.stopPropagation()}>
+              <button type="button" className={`register-filter${filters[column.key] || sort?.key === column.key ? " active" : ""}`} aria-label={`Filter ${column.label}`} aria-expanded={filterColumn === column.key} aria-controls={`filter-menu-${column.key}`} onClick={event => { event.stopPropagation(); setFilterColumn(current => current === column.key ? null : column.key); }}><span aria-hidden="true">▼</span></button>
+              {filterColumn === column.key && <div id={`filter-menu-${column.key}`} className="register-filter-menu" onClick={event => event.stopPropagation()}>
                 <strong>Filter {column.label}</strong>
+                <div className="register-sort-actions"><button type="button" onClick={() => { setSort({ key: column.key, direction: "asc" }); setFilterColumn(null); }}>Sort {(["qty", "lambda", "mttr", "mission", "availability"] as ColumnKey[]).includes(column.key) ? "smallest to largest" : "A to Z"}</button><button type="button" onClick={() => { setSort({ key: column.key, direction: "desc" }); setFilterColumn(null); }}>Sort {(["qty", "lambda", "mttr", "mission", "availability"] as ColumnKey[]).includes(column.key) ? "largest to smallest" : "Z to A"}</button>{sort?.key === column.key && <button type="button" onClick={() => { setSort(null); setFilterColumn(null); }}>Clear sort</button>}</div>
                 <select aria-label={`Filter rule for ${column.label}`} value={filters[column.key]?.mode ?? "equals"} onChange={event => setFilters(current => ({ ...current, [column.key]: { mode: event.target.value as FilterMode, value: current[column.key]?.value ?? "" } }))}>
                   <option value="equals">Is equal to</option><option value="contains">Contains</option><option value="startsWith">Starts with</option><option value="blank">Is blank</option><option value="notBlank">Is not blank</option>
                 </select>
