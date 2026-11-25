@@ -23,8 +23,8 @@ npm run start
 
 Node.js 20 or newer is required.
 
-Without `MONGODB_URI` the server uses a local JSON store under `.ramsport-data/`, which is
-enough for development and single-machine installs. **Set `MONGODB_URI` before deploying to
+Without `DATABASE_URL` the server uses a local JSON store under `.ramsport-data/`, which is
+enough for development and single-machine installs. **Set `DATABASE_URL` before deploying to
 Vercel or any host without a persistent disk** — otherwise data is lost on redeploy. See
 [.env.example](.env.example) and [docs/operations/ENV.md](docs/operations/ENV.md).
 
@@ -36,9 +36,16 @@ The public landing page is at `/`. Sign in at `/login`.
 - Administrators create and remove accounts from the **Admin** tab in the sidebar.
 - Built-in accounts are seeded on first use and cannot be removed, so the workspace can
   always be opened again.
-- The sign-in card shows a **Test access** hint (`test` / `test`) for evaluation and QA,
-  with a one-click **Use test credentials** button. Set `NEXT_PUBLIC_SHOW_TEST_ACCESS=off`
-  and rebuild to hide it on a public production site.
+- The sign-in card offers Google and Microsoft accounts for approved subscribers.
+  Google accounts use Google Drive; Microsoft personal and work accounts use OneDrive.
+  The existing username/password form remains available for the administrator.
+- To enable cloud sign-in, configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+  `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, and
+  `RAMSPORT_TOKEN_ENCRYPTION_KEY` on the server. Register the callback URLs
+  `https://YOUR_DOMAIN/api/auth/google/callback` and
+  `https://YOUR_DOMAIN/api/auth/microsoft/callback` in the respective provider apps.
+  Subscriber access is still granted separately by the administrator; possession
+  of a Google or Microsoft account alone does not grant access.
 
 ## How it works
 
@@ -48,7 +55,7 @@ Browser
                                    ├── src/server/api.ts       endpoints + ownership
                                    ├── src/server/session.ts   signed HttpOnly cookie
                                    ├── src/server/users.ts     account directory
-                                   └── src/server/store.ts     MongoDB or filesystem store
+                                   └── src/server/store.ts     PostgreSQL or filesystem store
 ```
 
 The browser calls a same-origin `/api/*` contract:
@@ -70,11 +77,11 @@ enforced on the server.
 
 ### Storage
 
-- **MongoDB** when `MONGODB_URI` is set. This is the production driver.
+- **PostgreSQL** when `DATABASE_URL` is set. This is the production driver.
 - **Filesystem** otherwise: atomic JSON records under `RAMSPORT_DATA_DIR` (default
   `.ramsport-data/`, or a temp directory on Vercel). Not durable on serverless hosts.
 
-Writes use optimistic concurrency in MongoDB and a per-key queue plus atomic rename on the
+Writes use optimistic concurrency in PostgreSQL and a per-key queue plus atomic rename on the
 filesystem, so two simultaneous saves cannot silently overwrite each other.
 
 ## Modules
@@ -98,7 +105,7 @@ project's `.data` register and falls back to a saved register snapshot only when
 
 1. Push this folder to a Git repository.
 2. Import it in Vercel. Framework preset: **Next.js**.
-3. Set `MONGODB_URI` (and preferably `RAMSPORT_SESSION_SECRET`) in the project environment.
+3. Set `DATABASE_URL` (and preferably `RAMSPORT_SESSION_SECRET`) in the project environment.
 4. Deploy.
 
 `vercel.json` pins the framework and commands. Security headers are defined in
@@ -110,7 +117,7 @@ Apply `render.yaml` or create a **Web Service**:
 
 - Build command: `npm ci && npm run build`
 - Start command: `npm run start -- -p $PORT`
-- Set `MONGODB_URI` and `RAMSPORT_SESSION_SECRET` in the service environment.
+- Set `DATABASE_URL` and `RAMSPORT_SESSION_SECRET` in the service environment.
 
 A static site or GitHub Pages deployment cannot run the `/api/*` route handler. This build
 requires a Node.js host plus a durable database.

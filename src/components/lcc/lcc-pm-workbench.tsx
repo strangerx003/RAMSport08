@@ -12,6 +12,7 @@ import {
   type LccPmAsset,
   type LccPmDocument,
   type LccPmTask,
+  type LccPmWorksheet,
 } from "@/engine/lcc";
 import { isLccPmDocument, loadProjectRegister, readLccPm, saveLccPm, type Asset } from "@/data/workspace";
 import { loadDocument, queueDocumentSave, saveDocument } from "@/services/documents/client";
@@ -40,6 +41,15 @@ function numberValue(value: string, minimum = 0) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? Math.max(minimum, parsed) : minimum;
 }
+
+const DEFAULT_PM_WORKSHEET: LccPmWorksheet = {
+  stepNumber: "",
+  maintenanceLevel: "",
+  standardTool: "",
+  specialTool: "",
+  maintainer: "",
+  note: "",
+};
 
 export default function LccPmWorkbench({ documentPath, onReportChange }: { documentPath?: string; onReportChange?: (rows: ExportRow[]) => void }) {
   const [record, setRecord] = useState<LccPmDocument>(defaultDocument);
@@ -135,8 +145,8 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
         tag: result.tag,
         description: result.description,
         pmTasks: asset && asset.pmTasks.length
-          ? asset.pmTasks.map(task => `${task.name} ?${task.frequencyPerYear}/yr`).join("; ")
-          : "?",
+          ? asset.pmTasks.map(task => `${task.name} × ${task.frequencyPerYear}/yr`).join("; ")
+          : "—",
         acquisition: result.acquisition.toFixed(2),
         npv: result.selectedNpv.toFixed(2),
       };
@@ -164,6 +174,15 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
       ...current,
       assets: current.assets.map(asset => asset.id === assetId
         ? { ...asset, pmTasks: asset.pmTasks.map(task => task.id === taskId ? { ...task, ...patch } : task) }
+        : asset),
+    }));
+  }
+
+  function updateTaskWorksheet(assetId: string, taskId: string, patch: Partial<LccPmWorksheet>) {
+    setRecord(current => ({
+      ...current,
+      assets: current.assets.map(asset => asset.id === assetId
+        ? { ...asset, pmTasks: asset.pmTasks.map(task => task.id === taskId ? { ...task, worksheet: { ...DEFAULT_PM_WORKSHEET, ...task.worksheet, ...patch } } : task) }
         : asset),
     }));
   }
@@ -198,7 +217,7 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
   }
 
   function importRegister() {
-    if (registerLoading) { setNotice("The project Data Register is still loading ? try again in a moment."); return; }
+    if (registerLoading) { setNotice("The project Data Register is still loading — try again in a moment."); return; }
     if (!register.length) { setNotice("The project Data Register is empty. Add components there first."); return; }
     setRecord(current => {
       const linked = new Map(current.assets.filter(asset => asset.assetId).map(asset => [asset.assetId as string, asset]));
@@ -227,8 +246,9 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
   async function saveNow() {
     if (!saveTarget) { setSaveOpen(true); return; }
     setSaving(true);
-    await saveDocument(saveTarget, snapshot(), true);
+    const saved = await saveDocument(saveTarget, snapshot(), true);
     setSaving(false);
+    if (!saved) { setNotice("Save failed. Your latest changes remain open; check the connection and try again."); return; }
     setNotice(`Saved to ${saveTarget}.`);
   }
 
@@ -247,7 +267,7 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
   const saveName = saveTarget?.split("/").pop() || "Untitled LCC-PM";
 
   function formatValue(value: number, digits = 2) {
-    if (!Number.isFinite(value)) return "?";
+    if (!Number.isFinite(value)) return "—";
     if (value === 0) return "0";
     const magnitude = Math.abs(value);
     if (magnitude >= 1e6 || magnitude < 1e-3) return value.toExponential(3);
@@ -264,7 +284,7 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
         ariaLabel="Life cycle cost headline results"
         metrics={[
           { symbol: "NPV", name: "Total life cycle cost", value: formatCurrency(analysis.selected.npv), primary: true },
-          { symbol: "?C", name: "Undiscounted total", value: formatCurrency(analysis.selected.undiscounted), primary: true },
+          { symbol: "°C", name: "Undiscounted total", value: formatCurrency(analysis.selected.undiscounted), primary: true },
           { symbol: "EAC", name: "Equivalent annual cost", value: formatCurrency(analysis.selected.eac), unit: "/yr" },
           { symbol: "c/h", name: "Cost per operating hour", value: formatCurrency(analysis.selected.costPerOperatingHour) },
         ]}
@@ -319,25 +339,21 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
           <Icons.plus/><span>Add Asset</span>
         </button>
         <button type="button" className="lcc-pm-button" onClick={() => void saveNow()} disabled={saving}>
-          <Icons.save/><span>{saving ? "Saving?" : "Save"}</span>
+          <Icons.save/><span>{saving ? "Saving…" : "Save"}</span>
         </button>
         <button type="button" className="lcc-pm-button primary" onClick={() => setSaveOpen(true)}>
           <Icons.download/><span>Save as</span>
         </button>
       </header>
 
-      <div className="lcc-pm-statusbar">
-        <span>{analysis.ok ? `${analysis.assets.length} asset${analysis.assets.length === 1 ? "" : "s"} ? Preventive Maintenance` : "No assets yet"}</span>
-        <span>{saving ? "Saving?" : saveTarget ? `Linked to ${saveName}` : "Not saved to a project file"}</span>
-        {notice && <button type="button" className="lcc-pm-notice" onClick={() => setNotice("")}>{notice} ?</button>}
-      </div>
+      {notice && <div className="lcc-pm-statusbar notice-only"><button type="button" className="lcc-pm-notice" onClick={() => setNotice("")}>{notice}</button></div>}
 
       <div className="lcc-pm-layout">
         <aside className="lcc-pm-input-panel">
           <div className="lcc-pm-panel-head">
-            <div><strong>Assets</strong><span>Imported from the Data Register or added manually</span></div>
+            <div><strong>Preventive-maintenance register</strong><span>Use one Quantity value per part; open a task to edit its maintenance line.</span></div>
             <button type="button" className="lcc-pm-button small" onClick={importRegister} disabled={registerLoading}>
-              <Icons.table/><span>{registerLoading ? "Loading?" : "Import"}</span>
+              <Icons.table/><span>{registerLoading ? "Loading…" : "Import"}</span>
             </button>
           </div>
 
@@ -356,14 +372,14 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
               </colgroup>
               <thead>
                 <tr>
-                  <th>#</th>
-                  <th>Tag</th>
+                  <th>Line</th>
+                  <th>P/N</th>
                   <th>Description</th>
-                  <th>System</th>
-                  <th>Qty</th>
-                  <th>? (1/h)</th>
-                  <th>MTTR (h)</th>
-                  <th>PM Tasks</th>
+                  <th>System / coach type</th>
+                  <th>Quantity</th>
+                  <th>Failure rate (1/h)</th>
+                  <th>Repair time (h)</th>
+                  <th>Maintenance task line</th>
                   <th></th>
                 </tr>
               </thead>
@@ -380,7 +396,7 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
                       <td><input type="number" min="0" step="0.1" value={String(asset.mttr)} onChange={event => updateAsset(asset.id, { mttr: numberValue(event.target.value) })} aria-label={`MTTR for ${asset.tag}`}/></td>
                       <td>
                         <button type="button" className="lcc-pm-task-toggle" onClick={() => setExpanded(expanded === asset.id ? null : asset.id)} aria-expanded={expanded === asset.id}>
-                          {asset.pmTasks.length} task{asset.pmTasks.length === 1 ? "" : "s"} {expanded === asset.id ? "?" : "?"}
+                          {asset.pmTasks.length} task{asset.pmTasks.length === 1 ? "" : "s"} {expanded === asset.id ? "▾" : "▸"}
                         </button>
                       </td>
                       <td><button type="button" className="lcc-pm-row-delete" onClick={() => removeAsset(asset.id)} aria-label={`Remove ${asset.tag}`}><Icons.trash/></button></td>
@@ -411,11 +427,11 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
                                   <th>PM task</th>
                                   <th>Per year</th>
                                   <th>Labour h</th>
-                                  <th>Labour ?/h</th>
-                                  <th>Material ?</th>
+                                  <th>Labour €/h</th>
+                                  <th>Material €</th>
                                   <th>Downtime h</th>
-                                  <th>Downtime ?/h</th>
-                                  <th>Support ?</th>
+                                  <th>Downtime €/h</th>
+                                  <th>Support €</th>
                                   <th>Active</th>
                                   <th></th>
                                 </tr>
@@ -537,8 +553,8 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
                         <tr>
                           <th>Factor</th>
                           <th>NPV ({record.inputs.currency})</th>
-                          <th>?</th>
-                          <th>? %</th>
+                          <th><span className="sr-only">Actions</span></th>
+                          <th>× %</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -584,3 +600,4 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
     </section>
   );
 }
+

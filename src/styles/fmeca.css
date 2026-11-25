@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MIL-STD-1629A ? FMEA / FMECA worksheet workbench
+   MIL-STD-1629A — FMEA / FMECA worksheet workbench
    Matches the RBD / FTA / Weibull workbench shell.
    ========================================================================== */
 
@@ -7,13 +7,14 @@
   height:calc(100vh - 176px);
   min-height:620px;
   display:grid;
-  grid-template-rows:44px 26px minmax(0,1fr);
+  grid-template-rows:44px minmax(0,1fr);
   border:1px solid #bdcad7;
   border-radius:7px;
   background:#fff;
   overflow:hidden;
   box-shadow:0 5px 18px rgba(18,42,66,.07);
 }
+.fmeca-workbench:has(.fmeca-statusbar){grid-template-rows:44px 26px minmax(0,1fr)}
 
 /* ---------------------------------------------------------------- toolbar */
 .fmeca-toolbar{
@@ -224,7 +225,7 @@
 .fmeca-row-delete:hover{background:#fdeaea;color:#c33}
 .fmeca-empty-row td,.fmeca-table-empty{padding:18px 12px!important;color:#8496a8;font-size:9.5px;text-align:center;background:#fbfcfd}
 
-/* EN 50126 severity palette (S1 worst ? S5 least) */
+/* EN 50126 severity palette (S1 worst — S5 least) */
 .sev-S1{--sev:#c02b2b;--sev-bg:#fbe9e9}
 .sev-S2{--sev:#d47a12;--sev-bg:#fdf3e2}
 .sev-S3{--sev:#b59a09;--sev-bg:#fbf8dd}
@@ -357,5 +358,23 @@
 }
 @media(max-width:980px){
   .fmeca-layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+
+/* Spreadsheet view: failure modes are the working rows.  The item details are
+   carried in the first cell, so the former grouping row is not rendered. */
+.fmeca-item-context{display:none}
   .fmeca-side{border-left:0;border-top:1px solid #cbd6e1;max-height:340px}
 }
+/* Theme parity for the dense worksheet, summaries and engineering cards. */
+html[data-theme="dark"] .fmeca-workbench,html[data-theme="dark"] .fmeca-main{background:var(--ds-canvas);color:var(--ds-ink)}
+html[data-theme="dark"] .fmeca-toolbar,html[data-theme="dark"] .fmeca-side{background:var(--ds-surface-muted);border-color:var(--ds-line)}
+html[data-theme="dark"] .fmeca-result-card,html[data-theme="dark"] .fmeca-card,html[data-theme="dark"] .fmeca-method-note,html[data-theme="dark"] .fmeca-sheet-scroll{background:var(--ds-surface);border-color:var(--ds-line)}
+html[data-theme="dark"] .fmeca-result-card.primary{background:var(--ds-accent-soft);border-color:var(--ds-accent-line)}
+html[data-theme="dark"] .fmeca-mode-group,html[data-theme="dark"] .fmeca-button,html[data-theme="dark"] .fmeca-inline-field input,html[data-theme="dark"] .fmeca-sheet td input,html[data-theme="dark"] .fmeca-sheet td select,html[data-theme="dark"] .fmeca-item-actions button{background:var(--ds-surface-muted);border-color:var(--ds-line-strong);color:var(--ds-ink)}
+html[data-theme="dark"] .fmeca-sheet thead th,html[data-theme="dark"] .fmeca-sheet thead .sticky-col,html[data-theme="dark"] .fmeca-mini-table th,html[data-theme="dark"] .fmeca-matrix thead th,html[data-theme="dark"] .fmeca-matrix tbody th{background:var(--ds-surface-muted);border-color:var(--ds-line);color:var(--ds-muted)}
+html[data-theme="dark"] .fmeca-sheet td,html[data-theme="dark"] .fmeca-sheet .sticky-col,html[data-theme="dark"] .fmeca-mode-row td,html[data-theme="dark"] .fmeca-mini-table td{background:var(--ds-surface);border-color:var(--ds-line);color:var(--ds-ink-soft)}
+html[data-theme="dark"] .fmeca-item-row td,html[data-theme="dark"] .fmeca-item-row .sticky-col,html[data-theme="dark"] .fmeca-mode-row:hover td,html[data-theme="dark"] .fmeca-computed{background:var(--ds-surface-muted)}
+html[data-theme="dark"] .fmeca-result-card strong,html[data-theme="dark"] .fmeca-card h3,html[data-theme="dark"] .fmeca-critical-list b,html[data-theme="dark"] .fmeca-method-note summary{color:var(--ds-ink)}
+html[data-theme="dark"] .fmeca-result-card span,html[data-theme="dark"] .fmeca-result-card small,html[data-theme="dark"] .fmeca-card-note,html[data-theme="dark"] .fmeca-toolrow-note,html[data-theme="dark"] .fmeca-method-note p{color:var(--ds-muted)}
+html[data-theme="dark"] .fmeca-mode-tag,html[data-theme="dark"] .fmeca-critical-list li{background:var(--ds-surface-muted);border-color:var(--ds-line);color:var(--ds-ink-soft)}
+.fmeca-statusbar.notice-only{background:var(--ds-surface-sunken);border-color:var(--ds-line)}
+html[data-theme="dark"] .fmeca-statusbar.notice-only{background:var(--ds-surface-muted);border-color:var(--ds-line)}

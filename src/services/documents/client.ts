@@ -26,9 +26,14 @@ export async function saveDocument(documentPath: string, data: unknown, keepaliv
       body: JSON.stringify({ path: documentPath, data }),
       keepalive,
     });
-    if (!response.ok) console.warn(`Document save failed for ${documentPath}: ${response.status}`);
+    if (!response.ok) {
+      console.warn(`Document save failed for ${documentPath}: ${response.status}`);
+      return false;
+    }
+    return true;
   } catch {
     // The edit stays in memory; the next change retries the server file write.
+    return false;
   }
 }
 

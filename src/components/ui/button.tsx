@@ -1,50 +1,63 @@
-import * as React from "react";
-import { Slot } from "radix-ui";
+import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
+import { cn } from "cn"
+import { Slot } from "radix-ui"
 
-export type ButtonVariant = "default" | "destructive" | "outline" | "secondary" | "ghost" | "link";
-export type ButtonSize = "default" | "sm" | "lg" | "icon" | "icon-sm";
+const buttonVariants = cva(
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        destructive:
+          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+        outline:
+          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+        secondary:
+          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        ghost:
+          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+        link: "text-primary underline-offset-4 hover:underline",
+      },
+      size: {
+        default: "h-9 px-4 py-2 has-[>svg]:px-3",
+        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
+        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+        icon: "size-9",
+        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm": "size-8",
+        "icon-lg": "size-10",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+)
 
-export type ButtonProps = React.ComponentProps<"button"> & {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  /** Renders the child element (a Next.js `Link`, for example) instead of a button. */
-  asChild?: boolean;
-};
-
-/**
- * Shared shadcn-style action button. This project ships without Tailwind, so
- * instead of utility classes the variant and size are exposed as data
- * attributes and styled by the `[data-slot="button"]` rules in professional.css.
- */
 function Button({
-  asChild = false,
+  className,
   variant = "default",
   size = "default",
-  className,
-  type,
+  asChild = false,
   ...props
-}: ButtonProps) {
-  const Comp = asChild ? Slot.Root : "button";
-  const nativeType = asChild ? {} : { type: type ?? "button" };
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean
+  }) {
+  const Comp = asChild ? Slot.Root : "button"
+
   return (
     <Comp
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      {...nativeType}
-      className={className}
+      className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
-  );
+  )
 }
 
-export { Button };
-
-/**
- * Legacy helper kept for the archived reference components under
- * documentation/: returns inert marker classes for a variant/size pair.
- * Live code should render `<Button>` instead of attaching these by hand.
- */
-export function buttonVariants({ variant = "default", size = "default", className }: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {
-  return [`button-variant-${variant}`, `button-size-${size}`, className].filter(Boolean).join(" ");
-}
+export { Button, buttonVariants }

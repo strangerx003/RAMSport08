@@ -89,7 +89,7 @@ function newManualPart(): Mil217fPart {
 }
 
 function formatFit(value: number) {
-  if (!Number.isFinite(value)) return "?";
+  if (!Number.isFinite(value)) return "—";
   if (value === 0) return "0";
   if (value < 0.01) return value.toExponential(2);
   if (value >= 1000) return Math.round(value).toLocaleString("en-US");
@@ -97,9 +97,9 @@ function formatFit(value: number) {
 }
 
 function formatMtbf(hours: number) {
-  if (!Number.isFinite(hours)) return "?";
-  if (hours >= 1e9) return `${(hours / 1e9).toFixed(2)} ? 10? h`;
-  if (hours >= 1e6) return `${(hours / 1e6).toFixed(2)} ? 10? h`;
+  if (!Number.isFinite(hours)) return "—";
+  if (hours >= 1e9) return `${(hours / 1e9).toFixed(2)} — 10⁶ h`;
+  if (hours >= 1e6) return `${(hours / 1e6).toFixed(2)} — 10⁶ h`;
   if (hours >= 1e3) return `${Math.round(hours).toLocaleString("en-US")} h`;
   return `${hours.toFixed(1)} h`;
 }
@@ -112,7 +112,7 @@ type Props = {
 export default function Mil217fWorkbench({ documentPath, onReportChange }: Props) {
   const [record, setRecord] = useState<Mil217fDocument>(() => defaultDocument());
   const [register, setRegister] = useState<Asset[]>([]);
-  const [registerSource, setRegisterSource] = useState("Loading Data Register?");
+  const [registerSource, setRegisterSource] = useState("Loading Data Register…");
   const [registerLoading, setRegisterLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string>("");
   const [saveTarget, setSaveTarget] = useState<string | null>(documentPath ?? null);
@@ -206,14 +206,14 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
     const rows: ExportRow[] = [
       { parameter: "Analysis method", value: record.options.method === "count" ? "Parts Count" : "Parts Stress", detail: "MIL-HDBK-217F Notice 2" },
       { parameter: "Environment", value: record.options.environment, detail: MIL217F_ENVIRONMENTS.find(entry => entry.value === record.options.environment)?.label ?? "" },
-      { parameter: "Ambient temperature", value: `${record.options.ambient} ?C`, detail: `Junction rise ${record.options.temperatureRise} ?C ? ${record.options.ambient + record.options.temperatureRise} ?C` },
-      { parameter: "Total failure rate ?", value: `${formatMil217fRate(analysis.totalRate)} /h`, detail: "? n? ? ?p?" },
-      { parameter: "Total FIT", value: formatFit(analysis.totalFits), detail: "failures per 10? hours" },
-      { parameter: "MTBF", value: formatMtbf(analysis.mtbf), detail: "1 / ?" },
+      { parameter: "Ambient temperature", value: `${record.options.ambient} °C`, detail: `Junction rise ${record.options.temperatureRise} °C — junction ${record.options.ambient + record.options.temperatureRise} °C` },
+      { parameter: "Total failure rate λ", value: `${formatMil217fRate(analysis.totalRate)} /h`, detail: "Σ(nᵢ × λpᵢ)" },
+      { parameter: "Total FIT", value: formatFit(analysis.totalFits), detail: "failures per 10⁹ hours" },
+      { parameter: "MTBF", value: formatMtbf(analysis.mtbf), detail: "1 / λ" },
       ...analysis.results.map(result => ({
-        parameter: `${result.part.reference} ? ${result.model.name}`,
+        parameter: `${result.part.reference} — ${result.model.name}`,
         value: `${formatMil217fRate(result.lambdaP * 1e-6)} /h`,
-        detail: `?p = ${result.lambdaP.toExponential(4)} ?10??/h ? n = ${result.quantity} ? contribution ${formatFit(result.contribution * 1e3)} FIT`,
+        detail: `λp = ${result.lambdaP.toExponential(4)} ×10⁻⁶/h · n = ${result.quantity} · contribution ${formatFit(result.contribution * 1e3)} FIT`,
       })),
     ];
     onReportChange?.(rows);
@@ -251,7 +251,7 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
   }
 
   function importRegister() {
-    if (registerLoading) { setNotice("The project Data Register is still loading ? try again in a moment."); return; }
+    if (registerLoading) { setNotice("The project Data Register is still loading — try again in a moment."); return; }
     if (!register.length) { setNotice("The project Data Register is empty. Add components there first."); return; }
     setRecord(current => {
       const linked = new Map(current.parts.filter(part => part.assetId).map(part => [part.assetId as string, part]));
@@ -267,7 +267,7 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
   }
 
   function syncRegister() {
-    if (registerLoading) { setNotice("The project Data Register is still loading ? try again in a moment."); return; }
+    if (registerLoading) { setNotice("The project Data Register is still loading — try again in a moment."); return; }
     if (!register.length) { setNotice("The project Data Register is empty. Add components there first."); return; }
     setRecord(current => {
       const linked = new Map(current.parts.filter(part => part.assetId).map(part => [part.assetId as string, part]));
@@ -279,14 +279,15 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
       });
       return { ...current, parts: [...fromRegister, ...manual] };
     });
-    setNotice(`Synced with the Data Register ? ${register.length} component${register.length === 1 ? "" : "s"}.`);
+    setNotice(`Synced with the Data Register — ${register.length} component${register.length === 1 ? "" : "s"}.`);
   }
 
   async function saveNow() {
     if (!saveTarget) { setSaveOpen(true); return; }
     setSaving(true);
-    await saveDocument(saveTarget, snapshot(), true);
+    const saved = await saveDocument(saveTarget, snapshot(), true);
     setSaving(false);
+    if (!saved) { setNotice("Save failed. Your latest changes remain open; check the connection and try again."); return; }
     setNotice(`Saved to ${saveTarget}.`);
   }
 
@@ -323,11 +324,11 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
           </select>
         </label>
 
-        <label className="mil217f-inline-field">Ambient ?C
+        <label className="mil217f-inline-field">Ambient °C
           <input type="number" step="1" value={record.options.ambient} onChange={event => updateOptions({ ambient: Number(event.target.value) })}/>
         </label>
 
-        <label className="mil217f-inline-field">?T ?C
+        <label className="mil217f-inline-field">ΔT °C
           <input type="number" step="1" value={record.options.temperatureRise} onChange={event => updateOptions({ temperatureRise: Number(event.target.value) })}/>
         </label>
 
@@ -338,16 +339,11 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
         <span className="mil217f-toolbar-spacer"/>
 
         <button type="button" className="mil217f-button" onClick={syncRegister} disabled={registerLoading} title={registerSource}><Icons.link/><span>Sync register</span></button>
-        <button type="button" className="mil217f-button" onClick={() => void saveNow()} disabled={saving}><Icons.save/><span>{saving ? "Saving?" : "Save"}</span></button>
+        <button type="button" className="mil217f-button" onClick={() => void saveNow()} disabled={saving}><Icons.save/><span>{saving ? "Saving…" : "Save"}</span></button>
         <button type="button" className="mil217f-button primary" onClick={() => setSaveOpen(true)}><Icons.download/><span>Save as</span></button>
       </header>
 
-      <div className="mil217f-statusbar">
-        <span>{totalParts} part{totalParts === 1 ? "" : "s"} ? {record.parts.length} line{record.parts.length === 1 ? "" : "s"}</span>
-        <span>{registerSource}</span>
-        <span>{saving ? "Saving?" : saveTarget ? `Saved to ${saveName}` : "Not saved to a project file"}</span>
-        {notice && <button type="button" className="mil217f-notice" onClick={() => setNotice("")}>{notice} ?</button>}
-      </div>
+      {notice && <div className="mil217f-statusbar notice-only"><button type="button" className="mil217f-notice" onClick={() => setNotice("")}>{notice}</button></div>}
 
       <div className="mil217f-layout">
         <aside className="mil217f-parts-panel">
@@ -362,7 +358,7 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
           <div className="mil217f-table-scroll">
             <table className="mil217f-parts-table">
               <thead>
-                <tr><th>Reference</th><th>Model</th><th>Qty</th><th>?p ?10??/h</th><th aria-label="Remove"/></tr>
+                <tr><th>Reference</th><th>Model</th><th>Qty</th><th>λp ×10⁻⁶/h</th><th aria-label="Remove"/></tr>
               </thead>
               <tbody>
                 {record.parts.map(part => {
@@ -376,7 +372,7 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
                         </select>
                       </td>
                       <td><input type="number" min="1" step="1" value={part.quantity} onChange={event => updatePart(part.id, { quantity: Math.max(1, Math.round(Number(event.target.value) || 1)) })} aria-label="Quantity" onClick={event => event.stopPropagation()}/></td>
-                      <td className="computed">{result ? result.lambdaP.toExponential(3) : "?"}</td>
+                      <td className="computed">{result ? result.lambdaP.toExponential(3) : "—"}</td>
                       <td><button type="button" className="mil217f-row-delete" onClick={event => { event.stopPropagation(); removePart(part.id); }} aria-label={`Remove ${part.reference}`}><Icons.trash/></button></td>
                     </tr>
                   );
@@ -387,26 +383,26 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
           </div>
 
           <div className="mil217f-input-footer">
-            <p>Each line links to a Data Register asset by id. The handbook model and ?-factors are stored with this prediction.</p>
+            <p>Each line links to a Data Register asset by id. The handbook model and ×-factors are stored with this prediction.</p>
           </div>
         </aside>
 
         <div className="mil217f-main">
           <section className="mil217f-summary">
             <article className="mil217f-result-card primary">
-              <span>Total failure rate ?</span>
+              <span>Total failure rate λ</span>
               <strong>{formatMil217fRate(analysis.totalRate)}</strong>
               <small>failures per hour</small>
             </article>
             <article className="mil217f-result-card primary">
               <span>Total FIT</span>
               <strong>{formatFit(analysis.totalFits)}</strong>
-              <small>failures per 10? h</small>
+              <small>failures per 10⁹ h</small>
             </article>
             <article className="mil217f-result-card">
               <span>MTBF</span>
               <strong>{formatMtbf(analysis.mtbf)}</strong>
-              <small>1 / ?</small>
+              <small>1 / λ</small>
             </article>
             <article className="mil217f-result-card">
               <span>Parts / lines</span>
@@ -416,7 +412,7 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
             <article className="mil217f-result-card">
               <span>Mission</span>
               <strong>{record.options.missionTime.toLocaleString("en-US")} h</strong>
-              <small>{record.options.method === "count" ? "Parts count" : "Parts stress"} ? {record.options.environment}</small>
+              <small>{record.options.method === "count" ? "Parts count" : "Parts stress"} — {record.options.environment}</small>
             </article>
           </section>
 
@@ -425,13 +421,13 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
               <h3>Failure rate by category</h3>
               {analysis.categories.length ? (
                 <table className="mil217f-mini-table">
-                  <thead><tr><th>Category</th><th>? (/h)</th><th>Share</th></tr></thead>
+                  <thead><tr><th>Category</th><th>λ (/h)</th><th>Share</th></tr></thead>
                   <tbody>
                     {analysis.categories.slice().sort((first, second) => second.rate - first.rate).map(category => (
                       <tr key={category.category}>
                         <td>{category.category}</td>
                         <td>{category.rate.toExponential(3)}</td>
-                        <td>{analysis.totalRate > 0 ? `${((category.rate / analysis.totalRate) * 100).toFixed(1)}%` : "?"}</td>
+                        <td>{analysis.totalRate > 0 ? `${((category.rate / analysis.totalRate) * 100).toFixed(1)}%` : "—"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -443,21 +439,21 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
             </section>
 
             <section className="mil217f-card">
-              <h3>Selected part ? {selected ? selected.reference : "none"}</h3>
+              <h3>Selected part — {selected ? selected.reference : "none"}</h3>
               {selected && selectedModel && selectedResult ? (
                 <>
                   <div className="mil217f-equation">
-                    <span className="mil217f-section-badge">? {selectedModel.section}</span>
+                    <span className="mil217f-section-badge">× {selectedModel.section}</span>
                     <code>{selectedModel.equation}</code>
                     <p>{selectedModel.description}</p>
                   </div>
 
                   <div className="mil217f-model-facts">
-                    <span>{record.options.method === "count" ? "?g" : "?b"} <b>{selectedResult.lambdaB.toExponential(3)} ?10??/h</b></span>
+                    <span>{record.options.method === "count" ? "λg" : "λb"} <b>{selectedResult.lambdaB.toExponential(3)} ×10⁻⁶/h</b></span>
                     <span>Ea <b>{selectedModel.activationEnergy.toFixed(2)} eV</b></span>
-                    <span>Tj <b>{selectedResult.temperature.toFixed(0)} ?C</b></span>
-                    <span>?T <b>{selectedResult.piT.toFixed(4)}</b></span>
-                    <span>?p <b>{selectedResult.lambdaP.toExponential(4)} ?10??/h</b></span>
+                    <span>Tj <b>{selectedResult.temperature.toFixed(0)} πC</b></span>
+                    <span>πT <b>{selectedResult.piT.toFixed(4)}</b></span>
+                    <span>λp <b>{selectedResult.lambdaP.toExponential(4)} ×10⁻⁶/h</b></span>
                   </div>
 
                   <div className="mil217f-factor-list">
@@ -475,13 +471,13 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
                           ) : (
                             <input type="number" min={def.min} max={def.max} step={def.step ?? 0.01} value={Number(raw)} onChange={event => updateFactor(selected.id, def.key, Number(event.target.value))}/>
                           )}
-                          <b>?{factor.effective.toFixed(4)}</b>
+                          <b>× {factor.effective.toFixed(4)}</b>
                         </label>
                       );
                     })}
                   </div>
                 </>
-              ) : <p className="mil217f-note">Select a part to edit its handbook model and ?-factors.</p>}
+              ) : <p className="mil217f-note">Select a part to edit its handbook model and ×-factors.</p>}
             </section>
           </div>
 
@@ -490,7 +486,7 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
             {analysis.results.length ? (
               <div className="mil217f-table-scroll">
                 <table className="mil217f-mini-table">
-                  <thead><tr><th>Reference</th><th>Model</th><th>Qty</th><th>?p (10??/h)</th><th>Contribution (10??/h)</th><th>FIT</th></tr></thead>
+                  <thead><tr><th>Reference</th><th>Model</th><th>Qty</th><th>λp (10⁻⁶/h)</th><th>Contribution (10⁻⁶/h)</th><th>FIT</th></tr></thead>
                   <tbody>
                     {analysis.results.map(result => (
                       <tr key={result.part.id}>
@@ -517,9 +513,9 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
 
           <details className="mil217f-method-note">
             <summary>Method and formulas used</summary>
-            <p><b>MIL-HDBK-217F Notice 2.</b> Parts-stress analysis computes each part's failure rate from its base rate (?b or ?g) multiplied by the temperature factor ?T and the part-specific ? factors, then by ?Q and ?E. Parts-count analysis uses the generic rate ?g ? ?Q ? ?E for early estimates.</p>
-            <p>Temperature factor: ?T = exp[?Ea/k ? (1/Tj ? 1/298.15)], with k = 8.617 ? 10?? eV/K and Tj in kelvin. Junction temperature Tj = ambient + ?T. Microcircuits apply the handbook's 0.1 ? ?T term inside the model.</p>
-            <p>Total failure rate ? = ? n? ? ?p? in failures per 10? hours, converted to failures/hour at the boundary. MTBF = 1 / ?. FIT = ? ? 10?. The ?-factor defaults are the handbook's generic values ? set the exact table values for the part's specification, quality level and environment for a formal prediction.</p>
+            <p><b>MIL-HDBK-217F Notice 2.</b> Parts-stress analysis computes each part failure rate from its base rate (λb or λg), temperature factor πT, part-specific π factors, quality factor πQ and environment factor πE. Parts-count analysis uses λg × πQ × πE for early estimates.</p>
+            <p>Temperature factor: πT = exp[Ea/k × (1/298.15 − 1/Tj)], with k = 8.617 × 10⁻⁵ eV/K and Tj in kelvin. Junction temperature Tj = ambient temperature + temperature rise. Microcircuit models apply the handbook-specific temperature term.</p>
+            <p>Total failure rate λ = Σ(nᵢ × λpᵢ) in failures per 10⁶ hours, converted to failures/hour at the boundary. MTBF = 1 / λ. FIT = λ × 10⁹. The π-factor defaults are generic handbook values — set and independently verify the exact table values for the part specification, quality level, environment and handbook revision before formal use.</p>
           </details>
         </div>
       </div>
@@ -536,3 +532,4 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
     </section>
   );
 }
+

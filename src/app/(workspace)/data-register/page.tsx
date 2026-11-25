@@ -21,7 +21,7 @@ const tableColumns: { key: ColumnKey; label: string; width?: number; computed?: 
   { key: "description", label: "Description", width: 220 },
   { key: "system", label: "System", width: 116 },
   { key: "qty", label: "Qty", width: 58 },
-  { key: "lambda", label: "Failure rate ? (1/h)", width: 114 },
+  { key: "lambda", label: "Failure rate λ (1/h)", width: 114 },
   { key: "mttr", label: "MTTR (h)", width: 84 },
   { key: "mission", label: "Mission (h)", width: 92 },
   { key: "availability", label: "Availability", width: 100, computed: true },
@@ -35,7 +35,7 @@ const exportColumns: { key: ColumnKey; label: string; width: number }[] = [
   { key: "description", label: "Description", width: 250 },
   { key: "system", label: "System", width: 150 },
   { key: "qty", label: "Quantity", width: 90 },
-  { key: "lambda", label: "Failure rate ? (/h)", width: 155 },
+  { key: "lambda", label: "Failure rate λ (/h)", width: 155 },
   { key: "mtbf", label: "MTBF (h)", width: 135 },
   { key: "mttr", label: "MTTR (h)", width: 110 },
   { key: "availability", label: "Availability", width: 135 },
@@ -73,10 +73,11 @@ export default function DataRegister() {
   const [rows, setRows] = useState<Asset[]>(starterAssets);
   const [selectedRow, setSelectedRow] = useState(0);
   const [query, setQuery] = useState("");
-  const [saved, setSaved] = useState(true);
   const [loadedPath, setLoadedPath] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [noticeKind, setNoticeKind] = useState<"success" | "error">("success");
+  const [filterColumn, setFilterColumn] = useState<ColumnKey | null>(null);
+  const [filters, setFilters] = useState<Partial<Record<ColumnKey, string>>>({});
   const fileInput = useRef<HTMLInputElement>(null);
 
   /** Live column widths, seeded from the defaults in `tableColumns`. Resizing
@@ -117,6 +118,14 @@ export default function DataRegister() {
     setColumnWidths(current => ({ ...current, [key as string]: column.width as number }));
   }
 
+  function autoFitColumn(key: ColumnKey) {
+    const column = tableColumns.find(entry => entry.key === key);
+    if (!column?.width) return;
+    const values = rows.map(row => valueFor(row, key));
+    const widest = Math.max(column.label.length, ...values.map(value => value.length));
+    setColumnWidths(current => ({ ...current, [key as string]: Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, widest * 8 + 28)) }));
+  }
+
   useEffect(() => {
     let active = true;
     setLoadedPath(null);
@@ -137,17 +146,14 @@ export default function DataRegister() {
     if (loadedPath !== (document?.path ?? "")) return;
     void saveAssets(rows, document?.path);
     if (document?.path) queueDocumentSave(document.path, rows);
-    setSaved(true);
   }, [loadedPath, rows, document?.path]);
 
-  const filtered = useMemo(() => rows.filter(row => Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase())), [rows, query]);
+  const filtered = useMemo(() => rows.filter(row => Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()) && Object.entries(filters).every(([key, value]) => !value || valueFor(row, key as ColumnKey) === value)), [rows, query, filters]);
   const exportRows = useMemo(() => rows.map(row => Object.fromEntries(exportColumns.map(column => [column.key, valueFor(row, column.key)]))), [rows]);
-  const systems = useMemo(() => new Set(rows.map(row => row.system).filter(Boolean)).size, [rows]);
-  const totalLambda = useMemo(() => rows.reduce((sum, row) => sum + (Number.isFinite(row.lambda) ? row.lambda : 0), 0), [rows]);
 
   function valueFor(row: Asset, key: ColumnKey) {
     if (key === "filler") return "";
-    if (key === "mtbf") return row.lambda ? Math.round(meanTimeBetweenFailures(row.lambda)).toLocaleString() : "?";
+    if (key === "mtbf") return row.lambda ? Math.round(meanTimeBetweenFailures(row.lambda)).toLocaleString() : "—";
     if (key === "availability") return componentAvailabilityPercent(row);
     if (key === "fit") return Math.round(failuresInTime(row.lambda)).toLocaleString();
     return String(row[key]);
@@ -161,12 +167,10 @@ export default function DataRegister() {
       const next = current.map(row => row.id === target.id ? { ...row, [key]: numeric ? Number(value) : value } : row);
       return next;
     });
-    setSaved(false);
   }
 
   function addRow() {
     setRows(current => [...current, { id: crypto.randomUUID(), tag: `NEW-${String(current.length + 1).padStart(3, "0")}`, description: "New component", system: "Unassigned", qty: 1, lambda: 0, mttr: 0, mission: 8760, criticality: "Operational", status: "Draft" }]);
-    setSaved(false);
     setSelectedRow(rows.length);
   }
 
@@ -175,7 +179,6 @@ export default function DataRegister() {
     if (!target) return;
     setRows(current => current.filter(row => row.id !== target.id));
     setSelectedRow(Math.max(0, selectedRow - 1));
-    setSaved(false);
   }
 
   function showNotice(message: string, kind: "success" | "error" = "success") {
@@ -211,7 +214,6 @@ export default function DataRegister() {
       return merged;
     });
     showNotice(`${imported.length} component record${imported.length === 1 ? "" : "s"} imported and merged by Component ID.`);
-    setSaved(false);
     } catch {
       showNotice("The CSV file could not be read. Check its format and try again.", "error");
     }
@@ -220,7 +222,7 @@ export default function DataRegister() {
   return <AppShell title="Data Register" document={document} documentName={document?.name ?? "Untitled Data Register"} eyebrow="ASSET RELIABILITY DATABASE" actions={<>
     <input ref={fileInput} type="file" accept=".csv,text/csv" hidden onChange={importCsv}/>
     <button className="secondary-button" onClick={() => fileInput.current?.click()}><Icons.upload/> Import CSV</button>
-    <ExportDialog title="RAMS Component Data Register" subtitle={document ? `${document.name} ? Reliability and maintainability asset baseline` : "Reliability and maintainability asset baseline"} columns={exportColumns.map(({ key, label, width }) => ({ key, label, width: Math.max(12, Math.round(width / 8)) }))} rows={exportRows}/>
+    <ExportDialog title="RAMS Component Data Register" subtitle={document ? `${document.name} — Reliability and maintainability asset baseline` : "Reliability and maintainability asset baseline"} columns={exportColumns.map(({ key, label, width }) => ({ key, label, width: Math.max(12, Math.round(width / 8)) }))} rows={exportRows}/>
   </>}>
     <section className="register-workbench">
       <header className="register-toolbar">
@@ -231,16 +233,18 @@ export default function DataRegister() {
         <span className="register-matches">{filtered.length} of {rows.length}</span>
       </header>
       <div className="register-table-wrap">
-        {notice && <div className={`register-notice ${noticeKind}`} role={noticeKind === "error" ? "alert" : "status"}><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message">?</button></div>}
+        {notice && <div className={`register-notice ${noticeKind}`} role={noticeKind === "error" ? "alert" : "status"}><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
         <table className={`register-table${resizing ? " resizing" : ""}`}>
           <colgroup>{tableColumns.map(column => <col key={column.key} style={column.key === "filler" ? undefined : { width: columnWidths[column.key as string] ?? column.width }}/>)}</colgroup>
           <thead><tr>{tableColumns.map(column => {
             if (column.key === "filler") return <th key="filler" className="filler" aria-hidden="true"/>;
             return <th key={column.key} className={column.computed ? "computed" : ""}>
-              <span className="th-label">{column.label}{column.computed && <b title="Calculated from ? and MTTR">?</b>}</span>
-              <span className="col-resizer" role="separator" aria-orientation="vertical" title="Drag to resize ? double-click to reset"
+              <span className="th-label">{column.label}</span>
+              <button type="button" className={`register-filter${filters[column.key] ? " active" : ""}`} aria-label={`Filter ${column.label}`} onClick={event => { event.stopPropagation(); setFilterColumn(current => current === column.key ? null : column.key); }}>▾</button>
+              {filterColumn === column.key && <div className="register-filter-menu" onClick={event => event.stopPropagation()}><button type="button" onClick={() => { setFilters(current => ({ ...current, [column.key]: "" })); setFilterColumn(null); }}>All</button>{Array.from(new Set(rows.map(row => valueFor(row, column.key)))).sort().map(value => <button type="button" key={value} onClick={() => { setFilters(current => ({ ...current, [column.key]: value })); setFilterColumn(null); }}>{value}</button>)}</div>}
+              <span className="col-resizer" role="separator" aria-orientation="vertical" title="Drag to resize · double-click to autofit"
                 onMouseDown={event => beginColumnResize(column.key, event)}
-                onDoubleClick={() => resetColumnWidth(column.key)}/>
+                onDoubleClick={() => autoFitColumn(column.key)}/>
             </th>;
           })}</tr></thead>
           <tbody>{filtered.map((row, rowIndex) => <tr key={row.id} className={selectedRow === rowIndex ? "selected" : ""} onClick={() => setSelectedRow(rowIndex)}>
@@ -258,12 +262,6 @@ export default function DataRegister() {
         </table>
         {!filtered.length && <p className="register-empty">{rows.length ? "No component matches this search." : "The register is empty. Add a component or import a CSV file."}</p>}
       </div>
-      <footer className="register-status">
-        <span><b>{rows.length}</b> components</span>
-        <span><b>{systems}</b> systems</span>
-        <span><b>{totalLambda.toExponential(2)}</b> total ?/h</span>
-        <span className={saved ? "register-saved" : "register-dirty"}>{saved ? "All changes saved to the Data Register" : "Saving?"}</span>
-      </footer>
     </section>
   </AppShell>;
 }

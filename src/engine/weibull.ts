@@ -617,26 +617,26 @@ function regressionInterval(fit: Fit, regression: WeibullRegression, confidence:
 function describeRegime(beta: number, betaCi: [number, number] | null): { regime: WeibullRegime; label: string; description: string } {
   const includesOne = Boolean(betaCi && betaCi[0] <= 1 && betaCi[1] >= 1);
   const suffix = includesOne
-    ? " The parameter interval includes ? = 1, so a constant failure rate cannot be excluded."
+    ? " The parameter interval includes β = 1, so a constant failure rate cannot be excluded."
     : "";
   if (beta < 0.95) {
     return {
       regime: "infant",
-      label: "Infant mortality (? < 1)",
+      label: "Infant mortality (β < 1)",
       description: "The hazard falls with age. Look for production, assembly, burn-in or screening weaknesses; preventive replacement is usually inappropriate because surviving items improve." + suffix,
     };
   }
   if (beta <= 1.05) {
     return {
       regime: "random",
-      label: "Random failures (? ? 1)",
+      label: "Random failures (× — 1)",
       description: "The hazard is approximately constant and the Weibull reduces to the exponential distribution. Failures are not age-related, so scheduled replacement does not reduce the rate." + suffix,
     };
   }
   return {
     regime: "wearout",
-    label: "Wear-out (? > 1)",
-    description: "The hazard increases with age. Wear, fatigue, corrosion or damage accumulation is likely; a three-parameter fit can estimate the failure-free life t?." + suffix,
+    label: "Wear-out (β > 1)",
+    description: "The hazard increases with age. Wear, fatigue, corrosion or damage accumulation is likely; a three-parameter fit can estimate the failure-free life t₀." + suffix,
   };
 }
 
@@ -653,9 +653,9 @@ export function analyzeWeibull(points: WeibullDataPoint[], options: WeibullOptio
   if (!observations.length) return empty("Enter at least one failure time to analyse.");
   const failures = observations.filter(observation => !observation.suspended);
   const isWeiBayes = options.method === "weibayes";
-  if (!failures.length && !isWeiBayes) return empty("At least one failure is required. Choose WeiBayes when ? is known and the sample has zero failures.");
+  if (!failures.length && !isWeiBayes) return empty("At least one failure is required. Choose WeiBayes when — is known and the sample has zero failures.");
   const ranks = adjustedRanks(observations);
-  if (ranks.length < 2 && !isWeiBayes) return empty("At least two failures are required to estimate both ? and ?. Use WeiBayes if ? is known.");
+  if (ranks.length < 2 && !isWeiBayes) return empty("At least two failures are required to estimate both — and ×. Use WeiBayes if — is known.");
 
   const t0 = options.threeParameter ? estimateT0(points, options.regression) : 0;
   const warnings: string[] = [];
@@ -745,18 +745,18 @@ export function analyzeWeibull(points: WeibullDataPoint[], options: WeibullOptio
 
   if (options.threeParameter && t0 > 0) {
     const earliest = Math.min(...observations.map(observation => observation.time));
-    if (t0 >= earliest * 0.95) warnings.push("t? is close to the earliest observed time; the three-parameter fit may be over-fitting the first point. Confirm the location parameter against a physical failure-free threshold.");
+    if (t0 >= earliest * 0.95) warnings.push("t₀ is close to the earliest observed time; the three-parameter fit may be over-fitting the first point. Confirm the location parameter against a physical failure-free threshold.");
   }
   if (options.method === "weibayes" && r === 0) {
-    warnings.push(`Zero failures: ? uses the fictitious failure count ${effectiveFailures.toFixed(1)} for ${(options.confidence * 100).toFixed(1)} % confidence (Clause 12.3). The result is a lower-bound estimate, not an observed life.`);
+    warnings.push(`Zero failures: — uses the fictitious failure count ${effectiveFailures.toFixed(1)} for ${(options.confidence * 100).toFixed(1)} % confidence (Clause 12.3). The result is a lower-bound estimate, not an observed life.`);
   }
   if (r < 2) warnings.push("Fewer than two failures: parameter uncertainty is too large to confirm the Weibull model.");
   if (options.method === "mle" && r < 10) warnings.push("IEC 61649 Clause 9 limits the MLE procedure to at least 10 relevant failures.");
   if (options.method === "mle" && suspended > 0) warnings.push("Clause 9 MLE assumes a single censoring time T. Verify that the suspensions share the test-stop time.");
   if (options.threeParameter && r < 21) warnings.push("Clause 8.5 recommends at least 21 failures for a three-parameter Weibull (8-10 only with strong prior knowledge).");
-  if (options.threeParameter && t0 > 0) warnings.push("A non-zero t? needs a physical reason why failure cannot occur before it; the three-parameter model always fits at least as well as the two-parameter one.");
+  if (options.threeParameter && t0 > 0) warnings.push("A non-zero t₀ needs a physical reason why failure cannot occur before it; the three-parameter model always fits at least as well as the two-parameter one.");
   if (options.method === "mrr" && options.regression === "x-on-y" && n <= 20) warnings.push("Clause 11.3 prefers X-on-Y median-rank regression for 20 or fewer data points.");
-  if (r2 > 0 && r2 < 0.9) warnings.push("r? is below the 90.3 % guide value quoted in Annex B. Inspect the plot for curvature, outliers or mixed failure modes.");
+  if (r2 > 0 && r2 < 0.9) warnings.push("r² is below the 90.3 % guide value quoted in Annex B. Inspect the plot for curvature, outliers or mixed failure modes.");
   if (suspended > n * 0.5 && options.method === "mle") warnings.push("More than half of the items are suspended; the MLE interval approximation may be optimistic.");
 
   const regime = describeRegime(beta, betaCi);
@@ -808,9 +808,9 @@ export function analyzeWeibull(points: WeibullDataPoint[], options: WeibullOptio
  * "what is the failure rate and reliability of this LRU after t years?".
  *
  *   ?(t) = (?/?) ? (t/?)^(??1)      failures per year
- *   R(t) = exp{?(t/?)^?}            probability of survival to t
- *   FPMH = ?(t) / 8760 ? 10^6       failures per million hours
- *   MTBF = 1 / ?(t)                 years
+ *   R(t) = exp{−(t/η)^β}             probability of survival to t
+ *   FPMH = h(t) / 8760 × 10^6        instantaneous failures per million hours
+ *   MTTF = η × Γ(1 + 1/β)           mean life in years
  */
 export type WeibullMaterial = {
   key: string;
@@ -842,7 +842,7 @@ export type WeibullMaterialLife = {
   fpmh: number;
   /** Survival probability at the analysis horizon, in percent. */
   reliability: number;
-  /** Mean time between failures at the analysis horizon, in years. */
+  /** Mean time to failure of the fitted Weibull distribution, in years. */
   mtbfYears: number;
   /** Survival probability at the planned replacement age, in percent. */
   reliabilityAtReplace: number;
@@ -850,12 +850,12 @@ export type WeibullMaterialLife = {
 
 /** ?/? design values by material, as published in the source workbook. */
 export const WEIBULL_MATERIAL_LIBRARY: WeibullMaterial[] = [
-  { key: "polycarbonate", material: "POLYCARBONATE", beta: 3, eta: 16.5, failureMode: "Wear-out / Aging", lifeRange: "15?18 yrs", reason: "Indoor, low UV exposure" },
-  { key: "aluminium", material: "ALUMINIUM", beta: 2, eta: 22.5, failureMode: "Wear-out / Aging", lifeRange: "20?25 yrs", reason: "Very low corrosion indoors" },
-  { key: "stainless", material: "STAINLESS STEEL (SS) PARTS", beta: 2.5, eta: 22.5, failureMode: "Wear-out / Aging", lifeRange: "20?25 yrs", reason: "Minimal environmental degradation" },
-  { key: "galvanized", material: "GALVANIZED SPRING STEEL", beta: 2.5, eta: 20, failureMode: "Wear-out / Aging", lifeRange: "18?22 yrs", reason: "Fatigue/wear possible over long term" },
-  { key: "polyamide", material: "POLYAMIDE (PA66) PARTS", beta: 2.8, eta: 12.5, failureMode: "Wear-out / Aging", lifeRange: "10?15 yrs", reason: "Thermal ageing over time" },
-  { key: "fr4", material: "FR4 PCB", beta: 2.2, eta: 13.5, failureMode: "Wear-out / Aging", lifeRange: "12?15 yrs", reason: "Thermal/electrical ageing" },
+  { key: "polycarbonate", material: "POLYCARBONATE", beta: 3, eta: 16.5, failureMode: "Wear-out / Aging", lifeRange: "15×18 yrs", reason: "Indoor, low UV exposure" },
+  { key: "aluminium", material: "ALUMINIUM", beta: 2, eta: 22.5, failureMode: "Wear-out / Aging", lifeRange: "20×25 yrs", reason: "Very low corrosion indoors" },
+  { key: "stainless", material: "STAINLESS STEEL (SS) PARTS", beta: 2.5, eta: 22.5, failureMode: "Wear-out / Aging", lifeRange: "20×25 yrs", reason: "Minimal environmental degradation" },
+  { key: "galvanized", material: "GALVANIZED SPRING STEEL", beta: 2.5, eta: 20, failureMode: "Wear-out / Aging", lifeRange: "18×22 yrs", reason: "Fatigue/wear possible over long term" },
+  { key: "polyamide", material: "POLYAMIDE (PA66) PARTS", beta: 2.8, eta: 12.5, failureMode: "Wear-out / Aging", lifeRange: "10×15 yrs", reason: "Thermal ageing over time" },
+  { key: "fr4", material: "FR4 PCB", beta: 2.2, eta: 13.5, failureMode: "Wear-out / Aging", lifeRange: "12×15 yrs", reason: "Thermal/electrical ageing" },
 ];
 
 /** Evaluate one LRU at the given life horizon (years). */
@@ -872,7 +872,7 @@ export function evaluateMaterialLife(eta: number, beta: number, horizonYears: nu
     lambda,
     fpmh: lambda / 8760 * 1e6,
     reliability: Math.exp(-Math.pow(t / safeEta, safeBeta)) * 100,
-    mtbfYears: lambda > 0 ? 1 / lambda : Number.POSITIVE_INFINITY,
+    mtbfYears: safeEta * gammaFn(1 + 1 / safeBeta),
     reliabilityAtReplace: replace > 0 ? Math.exp(-Math.pow(replace / safeEta, safeBeta)) * 100 : Number.NaN,
   };
 }

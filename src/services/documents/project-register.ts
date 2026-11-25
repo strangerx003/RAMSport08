@@ -76,7 +76,7 @@ export async function loadProjectRegister(modulePath?: string): Promise<ProjectR
     const listed = await listRegisterPath(project);
     if (listed) {
       const assets = await readRegisterFile(listed);
-      if (assets) return { assets, source: `${project} ? ${listed.split("/").slice(1).join("/")}`, registerPath: listed };
+      if (assets) return { assets, source: `${project} — ${listed.split("/").slice(1).join("/")}`, registerPath: listed };
     }
   }
 

@@ -136,7 +136,7 @@ export default function ProfilePage() {
     }
   }
 
-  if (!session) return <div className="boot-screen"><div className="brand-mark small">R</div><span>Checking access?</span></div>;
+  if (!session) return <div className="boot-screen"><div className="brand-mark small">R</div><span>Checking access…</span></div>;
 
   const name = displayName || profile?.displayName || session.username;
   const role = profile?.role ?? session.role;
@@ -153,7 +153,7 @@ export default function ProfilePage() {
           <button type="button" className="avatar-edit" onClick={() => fileInput.current?.click()} disabled={loading || saving} aria-label={avatar ? "Change profile photo" : "Upload profile photo"} title={avatar ? "Change profile photo" : "Upload profile photo"}>
             <Icons.camera/>
           </button>
-          {photo && <span className="avatar-pending">New photo ? save to apply</span>}
+          {photo && <span className="avatar-pending">New photo — save to apply</span>}
         </div>
         <h2>{name}</h2>
         <p>@{session.username}</p>
@@ -169,7 +169,7 @@ export default function ProfilePage() {
           <div className="avatar-stock-grid">
             {STOCK_AVATARS.map(option => <button key={option.id} type="button" className="avatar-stock-option" data-active={preset === option.id} aria-pressed={preset === option.id} onClick={() => chooseStock(option.id)} disabled={loading || saving} title={option.label}>
               <img src={option.src} alt=""/>
-              {preset === option.id && <span className="avatar-stock-check" aria-hidden="true">?</span>}
+              {preset === option.id && <span className="avatar-stock-check" aria-hidden="true">•</span>}
               <span className="sr-only">{option.label}</span>
             </button>)}
           </div>
@@ -189,7 +189,7 @@ export default function ProfilePage() {
           {error && <div className="profile-notice error" role="alert">{error}</div>}
           {notice && <div className="profile-notice success" role="status">{notice}</div>}
           <div className="profile-form-actions">
-            <Button className="primary-button" type="submit" disabled={saving || loading}>{saving ? "Saving?" : "Save changes"} <Icons.save/></Button>
+            <Button className="primary-button" type="submit" disabled={saving || loading}>{saving ? "Saving…" : "Save changes"} <Icons.save/></Button>
             <Button className="secondary-button" variant="outline" type="button" onClick={() => router.push("/dashboard")} disabled={saving}>Back to files</Button>
           </div>
         </form>

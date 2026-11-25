@@ -19,6 +19,8 @@ out/
 # Local desktop-render captures used for layout checks
 screenshots/
 .chrome-qa/
+.backups/
 
 # Internal archive: audits and design references, not product documentation
 docs/archive/
+.vercel

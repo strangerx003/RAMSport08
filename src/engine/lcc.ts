@@ -111,6 +111,15 @@ export type LccAssetBase = {
   supportCostPerYear: number;
 };
 
+export type LccPmWorksheet = {
+  stepNumber: string;
+  maintenanceLevel: string;
+  standardTool: string;
+  specialTool: string;
+  maintainer: string;
+  note: string;
+};
+
 export type LccPmTask = {
   id: string;
   name: string;
@@ -122,6 +131,7 @@ export type LccPmTask = {
   downtimeCostPerHour: number;
   supportCost: number;
   active: boolean;
+  worksheet?: LccPmWorksheet;
 };
 
 export type LccPmAsset = LccAssetBase & { pmTasks: LccPmTask[] };
@@ -143,7 +153,21 @@ export type LccCmProfile = {
   replacementCost: number;
 };
 
-export type LccCmAsset = LccAssetBase & { cm: LccCmProfile };
+/** Supplemental worksheet fields for the corrective-maintenance register.
+ * These are descriptive planning inputs; the cost engine continues to use
+ * the CM profile values so older saved documents remain valid. */
+export type LccCmWorksheet = {
+  failureMode: string;
+  dutyCyclePercent: number;
+  maintenanceLevel: string;
+  maintenanceTask: string;
+  standardTool: string;
+  specialTool: string;
+  maintainer: string;
+  note: string;
+};
+
+export type LccCmAsset = LccAssetBase & { cm: LccCmProfile; worksheet?: LccCmWorksheet };
 
 export type LccPmDocument = {
   formulaVersion: "lcc-pm-iec60300-3-3-v1";
@@ -565,8 +589,8 @@ export function analyzeLcc(document: LccDocument, mode: LccMode, selectedKey: Lc
       if (nonNegative(asset.lambda) === 0) warnings.push(`${asset.tag}: failure rate is zero, so no corrective demand is forecast.`);
       if (nonNegative(cm.cm.partsCostPerRepair) === 0 && nonNegative(cm.cm.replacementCost) === 0) warnings.push(`${asset.tag}: no repair-parts cost is set.`);
     }
-    if (nonNegative(asset.unitAcquisitionCost) === 0) warnings.push(`${asset.tag}: acquisition cost is zero ? add the unit cost for a whole-life comparison.`);
-    if (nonNegative(asset.lambda) > 1) warnings.push(`${asset.tag}: ? = ${asset.lambda}/h is unusually high; check the Data Register unit.`);
+    if (nonNegative(asset.unitAcquisitionCost) === 0) warnings.push(`${asset.tag}: acquisition cost is zero — add the unit cost for a whole-life comparison.`);
+    if (nonNegative(asset.lambda) > 1) warnings.push(`${asset.tag}: λ = ${asset.lambda}/h is unusually high; check the Data Register unit.`);
   }
 
   const annualResidualRisk = nonNegative(inputs.residualRiskPerYear);

@@ -9,6 +9,7 @@ node_modules/
 out/
 .ramsport-data/
 .chrome-qa/
+.backups/
 user data/
 audit logs/
 docs/archive/

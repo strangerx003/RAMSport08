@@ -24,12 +24,10 @@ const nav: NavigationItem[] = [
   { href: "/weibull", label: "Weibull Analysis", icon: Icons.weibull },
   { href: "/mil-std-217f", label: "MIL-STD-217F", icon: Icons.chip },
   { href: "/fmeca", label: "FMECA", icon: Icons.matrix },
-  { href: "/lcc-pm", label: "LCC-PM", icon: Icons.grid },
-  { href: "/lcc-cm", label: "LCC-CM", icon: Icons.grid },
+  { href: "/lcc", label: "LCC", icon: Icons.grid },
   { href: "/spare-parts", label: "Spare Parts Analysis", icon: Icons.grid },
-  { label: "RCIL", icon: Icons.table, planned: true },
-  { label: "SCIL", icon: Icons.table, planned: true },
-  { label: "Variable Analysis", icon: Icons.grid, planned: true },
+  { href: "/rcil", label: "RCIL", icon: Icons.table, planned: true },
+  { href: "/scil", label: "SCIL", icon: Icons.table, planned: true },
 ];
 const adminNav: NavigationItem = { href: "/admin", label: "Admin", icon: Icons.users };
 
@@ -63,6 +61,7 @@ export default function AppShell({ children, title, documentName, document, eyeb
   const [navSearch, setNavSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -138,7 +137,7 @@ export default function AppShell({ children, title, documentName, document, eyeb
   const user = profile?.displayName || session?.username || "RAMS User";
   const isAdmin = session?.role === "admin";
   const navigation = useMemo(() => isAdmin ? [...nav, adminNav] : nav, [isAdmin]);
-  const searchableItems = useMemo(() => navigation.filter((item): item is NavigationItem & { href: string } => Boolean(item.href) && !item.planned), [navigation]);
+  const searchableItems = useMemo(() => navigation.filter((item): item is NavigationItem & { href: string } => Boolean(item.href)), [navigation]);
   const searchResults = useMemo(() => navSearch.trim() ? searchableItems.filter(item => item.label.toLowerCase().includes(navSearch.toLowerCase())).slice(0, 7) : [], [navSearch, searchableItems]);
 
   async function logout() {
@@ -153,7 +152,7 @@ export default function AppShell({ children, title, documentName, document, eyeb
   const documentFolderSegments = document ? document.folder.split("/").filter(Boolean) : [];
   const documentLabel = document?.name || documentName || `Untitled ${title}`;
 
-  // Top path crumbs: Files ? project ? folders ? current document or module.
+  // Top path crumbs: Files → project → folders → current document or module.
   type Crumb = { label: string; href?: string; title?: string };
   const crumbs: Crumb[] = [{ label: "Files", href: "/dashboard" }];
   if (document) {
@@ -204,12 +203,12 @@ export default function AppShell({ children, title, documentName, document, eyeb
     );
   });
 
-  return <AppDialogProvider><div className={`app-layout${hideHeader ? " no-page-header" : ""}`}>
+  return <AppDialogProvider><div className={`app-layout${hideHeader ? " no-page-header" : ""}${navCollapsed ? " nav-collapsed" : ""}`}>
     <aside className="sidebar">
-      <div className="brand"><div className="brand-mark">R</div><div><strong>RAMSport</strong><span>Engineering Suite</span></div></div>
+      <div className="brand"><div className="brand-mark">R</div><div><strong>RAMSport</strong><span>Engineering Suite</span></div><button className="navigation-toggle" type="button" onClick={() => setNavCollapsed(value => !value)} aria-label={navCollapsed ? "Show navigation" : "Hide navigation"} title={navCollapsed ? "Show navigation" : "Hide navigation"}><Icons.chevron/></button></div>
       <button className="sidebar-search command-search" onClick={() => setSearchOpen(value => !value)} aria-expanded={searchOpen}><Icons.search/><span>Search files and tools</span><kbd>Ctrl K</kbd></button>
       {searchOpen && <section className="sidebar-command-panel" aria-label="Search files and tools">
-        <label><Icons.search/><input autoFocus value={navSearch} onChange={event => setNavSearch(event.target.value)} placeholder="Type to search?"/></label>
+        <label><Icons.search/><input autoFocus value={navSearch} onChange={event => setNavSearch(event.target.value)} placeholder="Type to search…"/></label>
         {navSearch.trim()
           ? searchResults.map(item => { const ResultIcon = item.icon; return <Link href={item.href} key={item.label} onClick={() => { setSearchOpen(false); setNavSearch(""); }}><ResultIcon/><span>{item.label}</span></Link>; })
           : <p>Start typing to find a tool or file.</p>}
@@ -218,9 +217,9 @@ export default function AppShell({ children, title, documentName, document, eyeb
       <div className="workspace-label">TOOLS</div>
       <nav>{navigation.map(item => {
         const ItemIcon = item.icon;
-        if (item.planned || !item.href) return <span key={item.label} className="nav-item planned" aria-disabled="true" title="Planned module"><ItemIcon/><span>{item.label}</span><b>Soon</b></span>;
-        const active = pathname === item.href;
-        return <Link key={item.label} href={item.href} className={`${active ? "nav-item active" : "nav-item"}`}><ItemIcon/><span>{item.label}</span>{active && <i/>}</Link>;
+        if (!item.href) return <span key={item.label} className="nav-item planned" aria-disabled="true" title="Module under development"><ItemIcon/><span>{item.label}</span><b>Soon</b></span>;
+        const active = item.href === "/lcc" ? pathname.startsWith("/lcc") : pathname === item.href;
+        return <Link key={item.label} href={item.href} className={`${active ? "nav-item active" : "nav-item"}`} title={item.planned ? "Module under development" : undefined}><ItemIcon/><span>{item.label}</span>{item.planned && <b>Soon</b>}{active && <i/>}</Link>;
       })}</nav>
       <div className="sidebar-spacer"/>
     </aside>
@@ -234,7 +233,7 @@ export default function AppShell({ children, title, documentName, document, eyeb
             <DropdownMenuTrigger asChild><button className="account-trigger" aria-label="Open account menu"><Avatar name={user} src={profile?.avatarUrl}/></button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="account-menu">
               <DropdownMenuGroup>
-                <DropdownMenuLabel><strong>{user}</strong><small>@{session.username}{isAdmin ? " ? Administrator" : ""}</small></DropdownMenuLabel>
+                <DropdownMenuLabel><strong>{user}</strong><small>@{session.username}{isAdmin ? " — Administrator" : ""}</small></DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => router.push("/profile")}>Profile</DropdownMenuItem>
                 {isAdmin && <DropdownMenuItem onSelect={() => router.push("/admin")}>User administration</DropdownMenuItem>}
               </DropdownMenuGroup>

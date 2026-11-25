@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "@/lib/icons";
 import { findEntry, isFolderEntry, parentPath, type FileEntry } from "@/components/files/file-types";
 
-export type SaveDialogKind = "rbd" | "fta" | "weibull" | "mil217f" | "fmeca" | "lccpm" | "lcccm" | "spares";
+export type SaveDialogKind = "data" | "rbd" | "fta" | "weibull" | "mil217f" | "fmeca" | "lccpm" | "lcccm" | "spares";
 
 type Props = {
   open: boolean;
@@ -19,8 +19,9 @@ type Props = {
   onSaved: (path: string) => void;
 };
 
-const EXTENSION: Record<SaveDialogKind, string> = { rbd: ".rbd", fta: ".fta", weibull: ".wbl", mil217f: ".217f", fmeca: ".fmeca", lccpm: ".lccpm", lcccm: ".lcccm", spares: ".spares" };
+const EXTENSION: Record<SaveDialogKind, string> = { data: ".dreg", rbd: ".rbd", fta: ".fta", weibull: ".wbl", mil217f: ".217f", fmeca: ".fmeca", lccpm: ".lccpm", lcccm: ".lcccm", spares: ".spares" };
 const KIND_LABEL: Record<SaveDialogKind, string> = {
+  data: "Data Register",
   rbd: "RBD",
   fta: "FTA",
   weibull: "Weibull",
@@ -36,7 +37,7 @@ function withExtension(value: string, kind: SaveDialogKind) {
   const cleaned = value.trim().replace(/[\\/:*?"<>|]/g, "-").slice(0, 80);
   if (!cleaned) return "";
   if (cleaned.toLowerCase().endsWith(extension)) return cleaned;
-  return `${cleaned.replace(/\.(rbd|fta|wbl|217f|fmeca|lccpm|lcccm|spares)$/i, "")}${extension}`;
+  return `${cleaned.replace(/\.(dreg|data|rbd|fta|wbl|217f|fmeca|lccpm|lcccm|spares)$/i, "")}${extension}`;
 }
 
 async function readJson<T>(response: Response) {
@@ -182,7 +183,7 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
           <h2 id="save-dialog-title">Save current instance</h2>
           <p>Choose one of the application folders, then name the file. Later saves write straight into it.</p>
         </div>
-        <button type="button" className="dialog-close" onClick={onClose} disabled={saving} aria-label="Close save dialog">?</button>
+        <button type="button" className="dialog-close" onClick={onClose} disabled={saving} aria-label="Close save dialog">×</button>
       </header>
 
       <div className="save-dialog-body">
@@ -200,7 +201,7 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
               const path = breadcrumbs.slice(0, index + 1).join("/");
               return <span key={path}>/ <button type="button" onClick={() => setFolder(path)}>{segment}</button></span>;
             })}
-            {folder && <button type="button" className="save-dialog-up" onClick={() => setFolder(parentPath(folder))} title="Go up one folder" aria-label="Go up one folder">?</button>}
+            {folder && <button type="button" className="save-dialog-up" onClick={() => setFolder(parentPath(folder))} title="Go up one folder" aria-label="Go up one folder">↑</button>}
           </nav>
 
           <div className="save-dialog-folderbar">
@@ -209,13 +210,13 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
             </button>
             {newFolderOpen && <form className="save-dialog-newfolder" onSubmit={event => { event.preventDefault(); void createFolder(); }}>
               <input value={newFolderName} onChange={event => { setNewFolderName(event.target.value); setError(""); }} placeholder="Folder name" disabled={creatingFolder} aria-label="New folder name" autoFocus/>
-              <button type="submit" disabled={creatingFolder || !newFolderName.trim()}>{creatingFolder ? "Creating?" : "Create"}</button>
+              <button type="submit" disabled={creatingFolder || !newFolderName.trim()}>{creatingFolder ? "Creating…" : "Create"}</button>
               <button type="button" onClick={() => { setNewFolderOpen(false); setNewFolderName(""); }} disabled={creatingFolder}>Cancel</button>
             </form>}
           </div>
 
           <div className="save-dialog-list" role="listbox" aria-label="Folders">
-            {loading ? <p className="save-dialog-note">Reading workspace folders?</p>
+            {loading ? <p className="save-dialog-note">Reading workspace folders…</p>
               : <>
                 {folders.map(entry => <button type="button" role="option" aria-selected={false} className="save-folder" key={entry.path} onDoubleClick={() => setFolder(entry.path)} onClick={() => setFolder(entry.path)}>
                   <Icons.folder/><span><b>{entry.name}</b><small>{entry.children?.length ?? 0} item{(entry.children?.length ?? 0) === 1 ? "" : "s"}</small></span><Icons.chevron/>
@@ -240,7 +241,7 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
 
       <footer className="app-dialog-actions">
         <button type="button" className="app-dialog-cancel" onClick={onClose} disabled={saving}>Cancel</button>
-        <button type="button" className="app-dialog-confirm" onClick={() => void save()} disabled={saving || !folder || !fileName}>{saving ? "Saving?" : "Save"}</button>
+        <button type="button" className="app-dialog-confirm" onClick={() => void save()} disabled={saving || !folder || !fileName}>{saving ? "Saving…" : "Save"}</button>
       </footer>
     </section>
   </div>;

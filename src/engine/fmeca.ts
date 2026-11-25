@@ -6,11 +6,11 @@
  * Intolerable / Undesirable / Tolerable / Negligible matrix. The quantitative
  * criticality path still follows MIL-STD-1629A Task 102:
  *
- *   Cm = ? ? ? ? ?p ? t        Cr = ? Cm over the modes of one severity class
+ *   Cm = beta * alpha * lambdaP * t; Cr = sum(Cm) for one severity class
  *
- * with ?p in failures/10^6 h so Cm comes out in the standard's 10^-6 units.
+ * with λp in failures/10^6 h so Cm comes out in the standard's 10^-6 units.
  * Criticality numbers are relative ranking indicators, not absolute
- * probabilities (MIL-STD-1629A ?4.4.3 / Appendix A).
+ * probabilities (MIL-STD-1629A §4.4.3 / Appendix A).
  */
 
 import {
@@ -63,9 +63,9 @@ export type FmecaModeRecord = {
   probability: FmecaFrequency;
   /** Failure effect probability ? (0?1). */
   beta: number;
-  /** Failure mode ratio ? (0?1); ?? = 1 per item. */
+  /** Failure mode ratio ? (0?1); Σα = 1 per item. */
   alpha: number;
-  /** Part failure rate ?p in failures/10^6 h. */
+  /** Part failure rate λp in failures/10^6 h. */
   lambdaP: number;
   /** Operating time in the mission phase, hours. */
   time: number;
@@ -88,7 +88,7 @@ export type FmecaOptions = {
 };
 
 export type FmecaModeResult = FmecaModeRecord & {
-  /** ? ? ? ? ?p ? t in 10^-6 units. */
+  /** ? ? ? ? λp ? t in 10^-6 units. */
   cm: number;
   /** EN 50126 risk tier for this severity/frequency pair. */
   riskLevel: En50126RiskLevel;
@@ -224,17 +224,18 @@ export function analyzeFmeca(items: FmecaItemRecord[], options: FmecaOptions): F
     const modes: FmecaModeResult[] = item.modes.map(mode => {
       const severity = normalizeSeverity(mode.severity);
       const frequency = normalizeFrequency(mode.probability);
-      const beta = Number.isFinite(mode.beta) && mode.beta >= 0 ? mode.beta : 0;
-      const alpha = Number.isFinite(mode.alpha) && mode.alpha >= 0 ? mode.alpha : 0;
+      if (mode.beta > 1 || mode.alpha > 1) warnings.push(`${item.reference} — ${mode.failureMode}: α and β must be between 0 and 1; imported values were limited to that range.`);
+      const beta = Number.isFinite(mode.beta) ? Math.min(1, Math.max(0, mode.beta)) : 0;
+      const alpha = Number.isFinite(mode.alpha) ? Math.min(1, Math.max(0, mode.alpha)) : 0;
       const lambdaP = Number.isFinite(mode.lambdaP) && mode.lambdaP >= 0 ? mode.lambdaP : 0;
       const effectiveMissionTime = Number.isFinite(options.missionTime) && options.missionTime > 0 ? options.missionTime : 1;
       const validTime = Number.isFinite(mode.time) && mode.time > 0;
       if (options.mode === "fmeca" && !validTime) {
-        warnings.push(`${item.reference} ? ${mode.failureMode}: operating time must be greater than zero; using ${effectiveMissionTime} h.`);
+        warnings.push(`${item.reference} — ${mode.failureMode}: operating time must be greater than zero; using ${effectiveMissionTime} h.`);
       }
       const time = validTime ? mode.time : effectiveMissionTime;
       const cm = options.mode === "fmeca"
-        ? beta * alpha * lambdaP * time
+        ? beta * alpha * lambdaP * 1e-6 * time
         : 0;
       const riskLevel = en50126RiskLevel(severity, frequency);
       matrix[severity][frequency] += 1;
@@ -252,15 +253,15 @@ export function analyzeFmeca(items: FmecaItemRecord[], options: FmecaOptions): F
     if (!item.modes.length) warnings.push(`${item.reference}: no failure modes recorded.`);
     // Only warn about alpha sum in quantitative FMECA mode, not in qualitative FMEA mode.
     if (options.mode === "fmeca" && item.modes.length && Math.abs(alphaSum - 1) > 0.01) {
-      warnings.push(`${item.reference}: ?? = ${alphaSum.toFixed(3)}; failure-mode ratios should sum to 1.000.`);
+      warnings.push(`${item.reference}: Σα = ${alphaSum.toFixed(3)}; failure-mode ratios should sum to 1.000.`);
     }
     for (const mode of modes) {
-      if (!mode.detection.trim()) warnings.push(`${item.reference} ? ${mode.failureMode}: no failure detection method recorded.`);
-      if (!mode.cause.trim()) warnings.push(`${item.reference} ? ${mode.failureMode}: no failure cause recorded.`);
+      if (!mode.detection.trim()) warnings.push(`${item.reference} — ${mode.failureMode}: no failure detection method recorded.`);
+      if (!mode.cause.trim()) warnings.push(`${item.reference} — ${mode.failureMode}: no failure cause recorded.`);
       if (mode.riskLevel === "intolerable") {
-        warnings.push(`${item.reference} ? ${mode.failureMode}: EN 50126 risk is Intolerable (${mode.severity}, ${mode.probability}) ? eliminate or reduce before acceptance.`);
+        warnings.push(`${item.reference} — ${mode.failureMode}: EN 50126 risk is Intolerable (${mode.severity}, ${mode.probability}) — eliminate or reduce before acceptance.`);
       } else if (mode.riskLevel === "undesirable") {
-        warnings.push(`${item.reference} ? ${mode.failureMode}: EN 50126 risk is Undesirable (${mode.severity}, ${mode.probability}) ? reduce where practicable or record a justified acceptance.`);
+        warnings.push(`${item.reference} — ${mode.failureMode}: EN 50126 risk is Undesirable (${mode.severity}, ${mode.probability}) — reduce where practicable or record a justified acceptance.`);
       }
     }
 
@@ -290,7 +291,7 @@ export function analyzeFmeca(items: FmecaItemRecord[], options: FmecaOptions): F
   const worstRisk = en50126WorstRisk(results.flatMap(result => result.modes.map(mode => mode.riskLevel)));
 
   if (!items.length) warnings.push("No FMECA items yet. Import the Data Register or add an item to start the worksheet.");
-  if (options.mode === "fmeca") warnings.push("Criticality numbers are relative ranking indicators, not absolute probabilities (MIL-STD-1629A ?4.4.3).");
+  if (options.mode === "fmeca") warnings.push("Criticality numbers are relative ranking indicators, not absolute probabilities (MIL-STD-1629A §4.4.3).");
   warnings.push("Risk tiers follow EN 50126-1:2017 Annex C: Intolerable / Undesirable / Tolerable / Negligible.");
 
   return {
@@ -306,7 +307,7 @@ export function analyzeFmeca(items: FmecaItemRecord[], options: FmecaOptions): F
 }
 
 export function formatCriticality(value: number) {
-  if (!Number.isFinite(value) || value === 0) return "?";
+  if (!Number.isFinite(value) || value === 0) return "—";
   if (value >= 100) return value.toFixed(0);
   if (value >= 10) return value.toFixed(1);
   return value.toFixed(2);

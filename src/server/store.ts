@@ -7,16 +7,16 @@
  *
  * Two drivers are supported behind one interface:
  *
- * - `mongodb` when `MONGODB_URI` is set. This is the production driver: it
+ * - `postgresql` when `DATABASE_URL` is set. This is the production driver: it
  *   survives redeploys and works across multiple serverless instances.
  * - `file` otherwise. A local, atomic JSON store under `RAMSPORT_DATA_DIR`.
- *   This keeps `next dev` and single-server installs working without MongoDB,
+ *   This keeps `next dev` and single-server installs working without PostgreSQL,
  *   but it is *not* durable on an ephemeral serverless filesystem. Set
- *   `MONGODB_URI` before deploying to Vercel or any host without a persistent
+ *   `DATABASE_URL` before deploying to Vercel or any host without a persistent
  *   disk.
  *
  * Records are whole JSON documents keyed by a namespaced string. Updates use
- * optimistic concurrency (MongoDB) or a per-key queue plus atomic rename
+ * optimistic concurrency (PostgreSQL) or a per-key queue plus atomic rename
  * (filesystem) so two simultaneous saves cannot silently overwrite each other.
  */
 
@@ -34,56 +34,67 @@ export class StorageWriteError extends Error {
 
 type RecordDocument = { value: unknown; version: number; updatedAt: Date };
 
-const MONGO_URI = process.env.MONGODB_URI?.trim() || "";
-const MONGO_DATABASE = process.env.MONGODB_DATABASE?.trim() || "ramsport";
+const POSTGRES_URL = process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim() || process.env.POSTGRES_URL_NON_POOLING?.trim() || "";
 const DATA_DIR = process.env.RAMSPORT_DATA_DIR?.trim()
   || (process.env.VERCEL ? path.join(tmpdir(), "ramsport-data") : path.join(process.cwd(), ".ramsport-data"));
 
 let warnedAboutEphemeralStorage = false;
 
 function warnIfNotDurable() {
-  if (MONGO_URI || warnedAboutEphemeralStorage) return;
+  if (POSTGRES_URL || warnedAboutEphemeralStorage) return;
   if (process.env.NODE_ENV !== "production") return;
   warnedAboutEphemeralStorage = true;
   console.warn(
-    "[RAMSport] MONGODB_URI is not set. Falling back to local filesystem storage at "
+    "[RAMSport] DATABASE_URL is not set. Falling back to local filesystem storage at "
     + `${DATA_DIR}. On serverless hosts this disk is ephemeral and data will be lost on redeploy.`,
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* MongoDB driver                                                              */
+/* PostgreSQL driver                                                           */
 /* -------------------------------------------------------------------------- */
 
-type MongoCollection = {
-  findOne(filter: Record<string, unknown>): Promise<RecordDocument | null>;
-  updateOne(
-    filter: Record<string, unknown>,
-    update: Record<string, unknown>,
-    options?: Record<string, unknown>,
-  ): Promise<{ matchedCount: number; upsertedCount: number }>;
-  deleteOne(filter: Record<string, unknown>): Promise<unknown>;
-};
+type PostgresResult = { rows: Array<{ value: unknown; version: number; revision?: string }>; rowCount: number | null };
+type PostgresClient = { query(query: string, values?: unknown[]): Promise<PostgresResult> };
+let postgresPromise: Promise<PostgresClient> | null = null;
 
-let mongoCollectionPromise: Promise<MongoCollection> | null = null;
-
-async function mongoCollection(): Promise<MongoCollection> {
-  if (!mongoCollectionPromise) {
-    mongoCollectionPromise = (async () => {
-      const { MongoClient } = await import("mongodb");
-      const client = new MongoClient(MONGO_URI, {
-        appName: "ramsport",
-        serverSelectionTimeoutMS: 8_000,
-        connectTimeoutMS: 8_000,
+async function postgres(): Promise<PostgresClient> {
+  if (!postgresPromise) {
+    postgresPromise = (async () => {
+      const { default: { Pool } } = await import("pg");
+      const pool = new Pool({ connectionString: POSTGRES_URL, max: 4, connectionTimeoutMillis: 8_000 });
+      // Fresh server instances can race while creating PostgreSQL's internal
+      // catalog entries. A duplicate-object result still means the table now
+      // exists, so continue with the shared schema rather than failing startup.
+      try {
+        await pool.query(`CREATE TABLE IF NOT EXISTS ramsport_records (
+          key TEXT PRIMARY KEY, value JSON NOT NULL, version INTEGER NOT NULL DEFAULT 1,
+          revision TEXT NOT NULL DEFAULT '', updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )`);
+      } catch (error) {
+        const code = (error as { code?: string }).code;
+        if (code !== "23505" && code !== "42710" && code !== "42P07") throw error;
+      }
+      // Upgrade stores made before revisions were introduced. PostgreSQL can
+      // report a duplicate-column race despite IF NOT EXISTS during a cold
+      // multi-instance deployment; in that case the desired column exists.
+      try {
+        await pool.query("ALTER TABLE ramsport_records ADD COLUMN IF NOT EXISTS revision TEXT NOT NULL DEFAULT ''");
+      } catch (error) {
+        if ((error as { code?: string }).code !== "42701") throw error;
+      }
+      pool.on("error", error => {
+        // Avoid an unhandled idle-client EventEmitter error and reconnect on a
+        // later request after PostgreSQL is restarted or briefly unavailable.
+        const code = (error as { code?: string }).code ?? "unknown";
+        console.error(`[RAMSport] PostgreSQL pool error (${code}); reconnecting on the next request.`);
+        postgresPromise = null;
+        void pool.end().catch(() => undefined);
       });
-      await client.connect();
-      return client.db(MONGO_DATABASE).collection("records") as unknown as MongoCollection;
-    })().catch(error => {
-      mongoCollectionPromise = null;
-      throw error;
-    });
+      return pool as unknown as PostgresClient;
+    })().catch(error => { postgresPromise = null; throw error; });
   }
-  return mongoCollectionPromise;
+  return postgresPromise;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -149,20 +160,19 @@ async function writeFileDocument(key: string, value: unknown, version: number) {
 /* Public interface                                                            */
 /* -------------------------------------------------------------------------- */
 
-export function usingMongo(): boolean {
-  return Boolean(MONGO_URI);
+export function usingPostgres(): boolean {
+  return Boolean(POSTGRES_URL);
 }
 
 export function storageDescription(): string {
-  return MONGO_URI ? "MongoDB" : `server filesystem (${DATA_DIR})`;
+  return POSTGRES_URL ? "PostgreSQL" : `server filesystem (${DATA_DIR})`;
 }
 
 export async function readRecord<T>(key: string): Promise<T | null> {
   warnIfNotDurable();
-  if (MONGO_URI) {
-    const collection = await mongoCollection();
-    const document = await collection.findOne({ _id: key });
-    return document ? (document.value as T) : null;
+  if (POSTGRES_URL) {
+    const result = await (await postgres()).query("SELECT value, version FROM ramsport_records WHERE key = $1", [key]);
+    return result.rows[0] ? (result.rows[0].value as T) : null;
   }
   const document = await readFileDocument(key);
   return document ? (document.value as T) : null;
@@ -170,13 +180,8 @@ export async function readRecord<T>(key: string): Promise<T | null> {
 
 export async function writeRecord(key: string, value: unknown): Promise<void> {
   warnIfNotDurable();
-  if (MONGO_URI) {
-    const collection = await mongoCollection();
-    await collection.updateOne(
-      { _id: key },
-      { $set: { value, updatedAt: new Date() }, $inc: { version: 1 } },
-      { upsert: true },
-    );
+  if (POSTGRES_URL) {
+    await (await postgres()).query("INSERT INTO ramsport_records (key, value, version, revision, updated_at) VALUES ($1, $2::json, 1, $3, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, version = ramsport_records.version + 1, revision = EXCLUDED.revision, updated_at = NOW()", [key, JSON.stringify(value), randomBytes(18).toString("base64url")]);
     return;
   }
   await withFileLock(key, async () => {
@@ -196,24 +201,18 @@ export async function mutateRecord<T>(
 ): Promise<T> {
   warnIfNotDurable();
 
-  if (MONGO_URI) {
-    const collection = await mongoCollection();
+  if (POSTGRES_URL) {
+    const database = await postgres();
     for (let attempt = 0; attempt < 8; attempt += 1) {
-      const document = await collection.findOne({ _id: key });
+      const current = await database.query("SELECT value, version, revision FROM ramsport_records WHERE key = $1", [key]);
+      const document = current.rows[0];
       const next = await mutate(document ? document.value : null);
       if (document) {
-        const result = await collection.updateOne(
-          { _id: key, version: document.version },
-          { $set: { value: next, updatedAt: new Date() }, $inc: { version: 1 } },
-        );
-        if (result.matchedCount) return next;
+        const result = await database.query("UPDATE ramsport_records SET value = $1::json, version = version + 1, revision = $2, updated_at = NOW() WHERE key = $3 AND revision = $4", [JSON.stringify(next), randomBytes(18).toString("base64url"), key, document.revision ?? ""]);
+        if (result.rowCount) return next;
       } else {
-        const result = await collection.updateOne(
-          { _id: key },
-          { $setOnInsert: { value: next, version: 1, updatedAt: new Date() } },
-          { upsert: true },
-        );
-        if (result.upsertedCount) return next;
+        const result = await database.query("INSERT INTO ramsport_records (key, value, version, revision, updated_at) VALUES ($1, $2::json, 1, $3, NOW()) ON CONFLICT (key) DO NOTHING", [key, JSON.stringify(next), randomBytes(18).toString("base64url")]);
+        if (result.rowCount) return next;
       }
     }
     throw new StorageWriteError("The workspace is busy. Please try that change again.");
@@ -229,9 +228,8 @@ export async function mutateRecord<T>(
 
 export async function removeRecord(key: string): Promise<void> {
   warnIfNotDurable();
-  if (MONGO_URI) {
-    const collection = await mongoCollection();
-    await collection.deleteOne({ _id: key });
+  if (POSTGRES_URL) {
+    await (await postgres()).query("DELETE FROM ramsport_records WHERE key = $1", [key]);
     return;
   }
   await withFileLock(key, async () => {

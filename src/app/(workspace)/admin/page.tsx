@@ -5,13 +5,16 @@ import { useRouter } from "next/navigation";
 import AppShell from "@/components/layout/AppShell";
 import { Icons } from "@/lib/icons";
 import { AppDialogProvider, useAppDialog } from "@/components/ui/app-dialog";
-import { AccountRole, AccountSession, getAccountSession } from "@/services/auth/session";
+import { AccountSession, getAccountSession } from "@/services/auth/session";
 import { createUser, isBuiltInAccount, listUsers, removeUser, StoredUser, USERS_UPDATED_EVENT } from "@/services/auth/users";
 
 function formatCreated(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
 }
+
+type SubscriberAccess = { email: string; emailKey: string; provider?: "google" | "microsoft"; createdAt: string; createdBy: string };
+type ContactEnquiry = { id: string; name: string; organisation: string; email: string; query: string; createdAt: string; status: "new" };
 
 export default function AdminPage() {
   // The dialog context must exist above the component that calls
@@ -24,10 +27,11 @@ function AdminContent() {
   const dialog = useAppDialog();
   const [session, setSession] = useState<AccountSession | null>(null);
   const [users, setUsers] = useState<StoredUser[]>([]);
+  const [subscribers, setSubscribers] = useState<SubscriberAccess[]>([]);
+  const [enquiries, setEnquiries] = useState<ContactEnquiry[]>([]);
+  const [subscriberEmail, setSubscriberEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<AccountRole>("user");
-  const [subscriberEmail, setSubscriberEmail] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,8 +46,20 @@ function AdminContent() {
       if (stored.role !== "admin") { router.replace("/dashboard"); return; }
       setSession(stored);
       refresh = () => {
-        void listUsers()
-          .then(users => { if (active) setUsers(users); })
+        void Promise.all([
+          listUsers(),
+          fetch("/api/admin/subscribers", { cache: "no-store" }).then(async response => {
+            const result = await response.json() as { subscribers?: SubscriberAccess[]; error?: string };
+            if (!response.ok) throw new Error(result.error || "Subscriber access could not be read.");
+            return result.subscribers ?? [];
+          }),
+          fetch("/api/admin/enquiries", { cache: "no-store" }).then(async response => {
+            const result = await response.json() as { enquiries?: ContactEnquiry[]; error?: string };
+            if (!response.ok) throw new Error(result.error || "Enquiries could not be read.");
+            return result.enquiries ?? [];
+          }),
+        ])
+          .then(([users, subscribers, enquiries]) => { if (active) { setUsers(users); setSubscribers(subscribers); setEnquiries(enquiries); } })
           .catch((issue: unknown) => { if (active) setError(issue instanceof Error ? issue.message : "The user directory could not be read."); });
       };
       refresh();
@@ -59,11 +75,10 @@ function AdminContent() {
     setNotice("");
     setBusy(true);
     try {
-      const created = await createUser({ username, password, role, createdBy: session.username });
+      const created = await createUser({ username, password, createdBy: session.username });
       setUsers(await listUsers());
       setUsername("");
       setPassword("");
-      setRole("user");
       setNotice(`${created.username} can now sign in to RAMSport.`);
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : "The user could not be created.");
@@ -75,8 +90,8 @@ function AdminContent() {
   async function deleteUser(target: StoredUser) {
     if (!session) return;
     const confirmed = await dialog.confirm({
-      title: `Remove ${target.username}?`,
-      message: "They will no longer be able to sign in. Their saved diagrams stay on the server workspace.",
+      title: `Remove ${target.username}`,
+      message: "They will no longer be able to sign in. Their saved diagrams will remain available in their project files.",
       confirmLabel: "Remove user",
       tone: "danger",
     });
@@ -92,14 +107,26 @@ function AdminContent() {
     }
   }
 
-  async function inviteSubscriber(event: FormEvent) {
+  async function authorizeCloudSubscriber(event: FormEvent) {
     event.preventDefault(); setError(""); setNotice(""); setBusy(true);
     try {
-      const response = await fetch("/api/admin/invitations", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: subscriberEmail }) });
-      const result = await response.json() as { error?: string; inviteUrl?: string; email?: string };
-      if (!response.ok) throw new Error(result.error || "The invitation could not be sent.");
-      setSubscriberEmail(""); setNotice(result.inviteUrl ? `Invitation created. Configure Resend to deliver email; secure link: ${result.inviteUrl}` : `Invitation sent to ${result.email}.`);
-    } catch (issue) { setError(issue instanceof Error ? issue.message : "The invitation could not be sent."); } finally { setBusy(false); }
+      const response = await fetch("/api/admin/subscribers", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: subscriberEmail }) });
+      const result = await response.json() as { access?: SubscriberAccess; error?: string };
+      if (!response.ok || !result.access) throw new Error(result.error || "Subscriber access could not be added.");
+      setSubscribers(current => [...current.filter(item => item.emailKey !== result.access!.emailKey), result.access!]);
+      setSubscriberEmail("");
+      setNotice(`${result.access.email} can now sign in with ${result.access.provider === "google" ? "Google" : result.access.provider === "microsoft" ? "Microsoft" : "their cloud provider"}.`);
+    } catch (issue) { setError(issue instanceof Error ? issue.message : "Subscriber access could not be added."); } finally { setBusy(false); }
+  }
+
+  async function revokeCloudSubscriber(target: SubscriberAccess) {
+    const confirmed = await dialog.confirm({ title: `Revoke ${target.email}`, message: "They will no longer be able to sign in to RAMSport. Their cloud files remain in their own account.", confirmLabel: "Revoke access", tone: "danger" });
+    if (!confirmed) return;
+    const response = await fetch("/api/admin/subscribers", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: target.email }) });
+    const result = await response.json() as { error?: string };
+    if (!response.ok) { setError(result.error || "Subscriber access could not be revoked."); return; }
+    setSubscribers(current => current.filter(item => item.emailKey !== target.emailKey));
+    setNotice(`${target.email} can no longer sign in.`);
   }
 
   if (!session || session.role !== "admin") return <div className="boot-screen"><div className="brand-mark small">R</div><span>Checking access…</span></div>;
@@ -120,24 +147,26 @@ function AdminContent() {
               <label>Password
                 <input type="password" value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 12 characters" autoComplete="new-password"/>
               </label>
-              <label>Access level
-                <select value={role} onChange={event => setRole(event.target.value as AccountRole)}>
-                  <option value="user">Standard user</option>
-                  <option value="admin">Administrator</option>
-                </select>
-              </label>
+              <label>Access level<input value="Standard user" readOnly aria-readonly="true"/></label>
               <button className="primary-button" type="submit" disabled={busy}>{busy ? "Adding…" : "Add user"} <Icons.plus/></button>
             </form>
           </section>
           <section className="admin-users-card">
-            <h2>Invite cloud subscriber</h2>
-            <p className="admin-hint">Invited users sign in with Google or Microsoft 365 and save files to their own RAMSport cloud folder.</p>
-            <form onSubmit={inviteSubscriber}>
-              <label>Email address<input type="email" value={subscriberEmail} onChange={event => setSubscriberEmail(event.target.value)} placeholder="engineer@company.com" autoComplete="email" required/></label>
-              <button className="primary-button" type="submit" disabled={busy}>{busy ? "Sending…" : "Send invitation"} <Icons.plus/></button>
+            <h2>Cloud subscribers <span className="admin-role">{subscribers.length}</span></h2>
+            <p className="admin-hint">After payment, authorize the exact email address. Only listed subscribers can sign in with Google or Microsoft and use their own cloud storage.</p>
+            <form onSubmit={authorizeCloudSubscriber}>
+              <label>Subscriber email<input type="email" value={subscriberEmail} onChange={event => setSubscriberEmail(event.target.value)} placeholder="customer@example.com" autoComplete="email" required/></label>
+              <button className="primary-button" type="submit" disabled={busy}>{busy ? "Authorizing…" : "Authorize subscriber"} <Icons.plus/></button>
             </form>
+            <ul className="admin-user-list">
+              {subscribers.map(subscriber => <li className="admin-user-row" key={subscriber.emailKey}>
+                <span className="admin-user-avatar">{subscriber.provider === "google" ? "G" : subscriber.provider === "microsoft" ? "M" : "@"}</span>
+                <span className="admin-user-copy"><strong>{subscriber.email}</strong><small>{subscriber.provider === "google" ? "Google Drive" : subscriber.provider === "microsoft" ? "Microsoft OneDrive" : "Cloud provider selected at sign-in"}</small></span>
+                <span className="admin-role">Active</span>
+                <button className="admin-remove" type="button" onClick={() => void revokeCloudSubscriber(subscriber)} title={`Revoke ${subscriber.email}`}><Icons.logout/></button>
+              </li>)}
+            </ul>
           </section>
-
           <section className="admin-users-card">
             <h2>Accounts <span className="admin-role">{users.length}</span></h2>
             <p className="admin-hint">Administrators can add and remove users. Standard users only see the engineering tools.</p>
@@ -157,6 +186,17 @@ function AdminContent() {
                   </button>
                 </li>;
               })}
+            </ul>
+          </section>
+          <section className="admin-users-card">
+            <h2>Website enquiries <span className="admin-role">{enquiries.length}</span></h2>
+            <p className="admin-hint">Messages submitted through the public website appear here for administrator follow-up.</p>
+            <ul className="admin-user-list">
+              {enquiries.length ? enquiries.map(enquiry => <li className="admin-user-row" key={enquiry.id}>
+                <span className="admin-user-avatar">{enquiry.name.slice(0, 2).toUpperCase()}</span>
+                <span className="admin-user-copy"><strong>{enquiry.name}{enquiry.organisation ? ` — ${enquiry.organisation}` : ""}</strong><small>{enquiry.email} · {formatCreated(enquiry.createdAt)}<br/>{enquiry.query}</small></span>
+                <a className="admin-role" href={`mailto:${encodeURIComponent(enquiry.email)}`}>Reply</a>
+              </li>) : <li className="admin-user-row"><span className="admin-user-copy"><strong>No enquiries yet</strong><small>New website enquiries will appear here.</small></span></li>}
             </ul>
           </section>
         </div>

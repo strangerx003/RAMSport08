@@ -118,26 +118,26 @@ export type Mil217fAnalysis = {
 };
 
 export const MIL217F_ENVIRONMENTS: Mil217fFactorOption[] = [
-  { value: "GB", label: "GB ? Ground Benign", factor: 1.0 },
-  { value: "GF", label: "GF ? Ground Fixed", factor: 2.0 },
-  { value: "GM", label: "GM ? Ground Mobile", factor: 4.0 },
-  { value: "NS", label: "NS ? Naval Sheltered", factor: 3.0 },
-  { value: "NU", label: "NU ? Naval Unsheltered", factor: 8.0 },
-  { value: "AIC", label: "AIC ? Airborne Inhabited Cargo", factor: 4.0 },
-  { value: "AIF", label: "AIF ? Airborne Inhabited Fighter", factor: 5.0 },
-  { value: "AUC", label: "AUC ? Airborne Uninhabited Cargo", factor: 8.0 },
-  { value: "AUF", label: "AUF ? Airborne Uninhabited Fighter", factor: 10.0 },
-  { value: "ARW", label: "ARW ? Airborne Rotary Wing", factor: 8.0 },
-  { value: "SF", label: "SF ? Space Flight", factor: 0.5 },
-  { value: "MF", label: "MF ? Missile Flight", factor: 20.0 },
-  { value: "ML", label: "ML ? Missile Launch", factor: 50.0 },
-  { value: "CL", label: "CL ? Cannon Launch", factor: 100.0 },
-  { value: "UL", label: "UL ? Underwater Launch", factor: 100.0 },
+  { value: "GB", label: "GB — Ground Benign", factor: 1.0 },
+  { value: "GF", label: "GF — Ground Fixed", factor: 2.0 },
+  { value: "GM", label: "GM — Ground Mobile", factor: 4.0 },
+  { value: "NS", label: "NS — Naval Sheltered", factor: 3.0 },
+  { value: "NU", label: "NU — Naval Unsheltered", factor: 8.0 },
+  { value: "AIC", label: "AIC — Airborne Inhabited Cargo", factor: 4.0 },
+  { value: "AIF", label: "AIF — Airborne Inhabited Fighter", factor: 5.0 },
+  { value: "AUC", label: "AUC — Airborne Uninhabited Cargo", factor: 8.0 },
+  { value: "AUF", label: "AUF — Airborne Uninhabited Fighter", factor: 10.0 },
+  { value: "ARW", label: "ARW — Airborne Rotary Wing", factor: 8.0 },
+  { value: "SF", label: "SF — Space Flight", factor: 0.5 },
+  { value: "MF", label: "MF — Missile Flight", factor: 20.0 },
+  { value: "ML", label: "ML — Missile Launch", factor: 50.0 },
+  { value: "CL", label: "CL — Cannon Launch", factor: 100.0 },
+  { value: "UL", label: "UL — Underwater Launch", factor: 100.0 },
 ];
 
 export const MIL217F_METHODS: { value: Mil217fMethod; label: string; hint: string }[] = [
-  { value: "stress", label: "Parts stress", hint: "Part Stress Analysis: ?p from ?b and every ? factor." },
-  { value: "count", label: "Parts count", hint: "Parts Count: ?g ? ?Q ? ?E for early estimates." },
+  { value: "stress", label: "Parts stress", hint: "Part Stress Analysis: λp from λb and every — factor." },
+  { value: "count", label: "Parts count", hint: "Parts Count: λg — πQ — πE for early estimates." },
 ];
 
 /** ?T = exp[-Ea/k ? (1/Tj ? 1/298.15)] with Tj in kelvin. */
@@ -152,20 +152,20 @@ export function mil217fEnvironment(value: string) {
 
 const Q_PASSIVE: Mil217fFactorDef = {
   key: "quality",
-  label: "Quality (?Q)",
+  label: "Quality (πQ)",
   kind: "select",
   default: "B",
   options: [
-    { value: "S", label: "S ? Space", factor: 0.03 },
-    { value: "R", label: "R ? Established reliability", factor: 0.1 },
-    { value: "B", label: "B ? Military", factor: 0.3 },
+    { value: "S", label: "S — Space", factor: 0.03 },
+    { value: "R", label: "R — Established reliability", factor: 0.1 },
+    { value: "B", label: "B — Military", factor: 0.3 },
     { value: "C", label: "Commercial", factor: 1.0 },
   ],
 };
 
 const Q_SEMI: Mil217fFactorDef = {
   key: "quality",
-  label: "Quality (?Q)",
+  label: "Quality (πQ)",
   kind: "select",
   default: "JAN",
   options: [
@@ -178,39 +178,39 @@ const Q_SEMI: Mil217fFactorDef = {
 
 const Q_MICRO: Mil217fFactorDef = {
   key: "quality",
-  label: "Quality (?Q)",
+  label: "Quality (πQ)",
   kind: "select",
   default: "B",
   options: [
-    { value: "S", label: "S ? Space", factor: 0.25 },
-    { value: "B", label: "B ? Military", factor: 0.5 },
-    { value: "B1", label: "B-1 ? Military", factor: 1.0 },
+    { value: "S", label: "S — Space", factor: 0.25 },
+    { value: "B", label: "B — Military", factor: 0.5 },
+    { value: "B1", label: "B-1 — Military", factor: 1.0 },
     { value: "C", label: "Commercial", factor: 10.0 },
   ],
 };
 
 const Q_ELECTRO: Mil217fFactorDef = {
   key: "quality",
-  label: "Quality (?Q)",
+  label: "Quality (πQ)",
   kind: "select",
   default: "B",
   options: [
-    { value: "S", label: "S ? Space", factor: 0.1 },
-    { value: "R", label: "R ? Established reliability", factor: 0.3 },
-    { value: "B", label: "B ? Military", factor: 1.0 },
+    { value: "S", label: "S — Space", factor: 0.1 },
+    { value: "R", label: "R — Established reliability", factor: 0.3 },
+    { value: "B", label: "B — Military", factor: 1.0 },
     { value: "C", label: "Commercial", factor: 2.0 },
   ],
 };
 
 const Q_BOARD: Mil217fFactorDef = {
   key: "quality",
-  label: "Quality (?Q)",
+  label: "Quality (πQ)",
   kind: "select",
   default: "B",
   options: [
-    { value: "S", label: "S ? Space", factor: 0.1 },
-    { value: "R", label: "R ? Established reliability", factor: 0.3 },
-    { value: "B", label: "B ? Military", factor: 1.0 },
+    { value: "S", label: "S — Space", factor: 0.1 },
+    { value: "R", label: "R — Established reliability", factor: 0.3 },
+    { value: "B", label: "B — Military", factor: 1.0 },
     { value: "C", label: "Commercial", factor: 2.0 },
   ],
 };
@@ -256,9 +256,9 @@ const CAPACITANCE: Mil217fFactorDef = {
   min: 0.0001,
   max: 10000,
   step: 0.01,
-  unit: "?F",
+  unit: "×F",
   scale: 0.1,
-  hint: "?C is normalised to 0.1 ?F by the handbook table.",
+  hint: "πC is normalised to 0.1 ×F by the handbook table.",
 };
 
 const DIODE_STRESS: Mil217fFactorDef = {
@@ -274,7 +274,7 @@ const DIODE_STRESS: Mil217fFactorDef = {
 
 const DIODE_CONSTRUCTION: Mil217fFactorDef = {
   key: "construction",
-  label: "Construction (?C)",
+  label: "Construction (πC)",
   kind: "select",
   default: "metallurgical",
   options: [
@@ -285,7 +285,7 @@ const DIODE_CONSTRUCTION: Mil217fFactorDef = {
 
 const INDUCTOR_CONSTRUCTION: Mil217fFactorDef = {
   key: "construction",
-  label: "Construction (?C)",
+  label: "Construction (πC)",
   kind: "select",
   default: "fixed",
   options: [
@@ -296,7 +296,7 @@ const INDUCTOR_CONSTRUCTION: Mil217fFactorDef = {
 
 const TRANSISTOR_APPLICATION: Mil217fFactorDef = {
   key: "application",
-  label: "Application (?A)",
+  label: "Application (πA)",
   kind: "select",
   default: "switching",
   options: [
@@ -308,7 +308,7 @@ const TRANSISTOR_APPLICATION: Mil217fFactorDef = {
 
 const RELAY_LOAD: Mil217fFactorDef = {
   key: "load",
-  label: "Load (?L)",
+  label: "Load (πL)",
   kind: "select",
   default: "resistive",
   options: [
@@ -321,7 +321,7 @@ const RELAY_LOAD: Mil217fFactorDef = {
 
 const RELAY_CONTACT: Mil217fFactorDef = {
   key: "contact",
-  label: "Contact rating (?C)",
+  label: "Contact rating (πC)",
   kind: "select",
   default: "low",
   options: [
@@ -334,20 +334,20 @@ const RELAY_CONTACT: Mil217fFactorDef = {
 
 const CONNECTOR_MATING: Mil217fFactorDef = {
   key: "mating",
-  label: "Mating cycles (?K)",
+  label: "Mating cycles (πK)",
   kind: "select",
   default: "6-20",
   options: [
-    { value: "1-5", label: "1?5", factor: 0.5 },
-    { value: "6-20", label: "6?20", factor: 1.0 },
-    { value: "21-50", label: "21?50", factor: 2.0 },
+    { value: "1-5", label: "1×5", factor: 0.5 },
+    { value: "6-20", label: "6×20", factor: 1.0 },
+    { value: "21-50", label: "21×50", factor: 2.0 },
     { value: ">50", label: "> 50", factor: 3.0 },
   ],
 };
 
 const LEARNING: Mil217fFactorDef = {
   key: "learning",
-  label: "Learning (?L)",
+  label: "Learning (πL)",
   kind: "select",
   default: "1",
   options: [
@@ -410,13 +410,13 @@ function cDef(key: "c1" | "c2", label: string, value: number): Mil217fFactorDef 
 }
 
 function microcircuitModel(id: string, name: string, section: string, description: string, c1: number, c2: number): Mil217fModelDef {
-  const factors = [cDef("c1", "C1 ? complexity", c1), cDef("c2", "C2 ? package", c2), Q_MICRO, LEARNING];
+  const factors = [cDef("c1", "C1 — complexity", c1), cDef("c2", "C2 — package", c2), Q_MICRO, LEARNING];
   return {
     id,
     category: "Microcircuits",
     name,
     section,
-    equation: "?p = (C1 ? ?T + C2 ? ?E) ? ?Q ? ?L",
+    equation: "λp = (C1 — πT + C2 — πE) — πQ — πL",
     description,
     baseRate: 0,
     countBaseRate: 0.01,
@@ -440,7 +440,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Resistors",
     name: "Fixed film resistor",
     section: "5.3.1",
-    equation: "?p = ?b ? ?T ? ?P ? ?S ? ?Q ? ?E",
+    equation: "λp = λb — πT — πP — πS — πQ — πE",
     description: "Metal-film, carbon-film and similar fixed resistors.",
     baseRate: 0.0017,
     activationEnergy: 0.35,
@@ -452,7 +452,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Resistors",
     name: "Fixed composition resistor",
     section: "5.3.1",
-    equation: "?p = ?b ? ?T ? ?P ? ?S ? ?Q ? ?E",
+    equation: "λp = λb — πT — πP — πS — πQ — πE",
     description: "Carbon-composition fixed resistors.",
     baseRate: 0.0014,
     activationEnergy: 0.35,
@@ -464,7 +464,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Resistors",
     name: "Variable resistor / potentiometer",
     section: "5.3.1",
-    equation: "?p = ?b ? ?T ? ?P ? ?S ? ?Q ? ?E",
+    equation: "λp = λb — πT — πP — πS — πQ — πE",
     description: "Wirewound, cermet and composition variable resistors.",
     baseRate: 0.0052,
     activationEnergy: 0.35,
@@ -476,7 +476,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Resistors",
     name: "Thermistor",
     section: "5.3.1",
-    equation: "?p = ?b ? ?T ? ?Q ? ?E",
+    equation: "λp = λb — πT — πQ — πE",
     description: "Temperature-sensitive resistive element.",
     baseRate: 0.0005,
     activationEnergy: 0.35,
@@ -489,7 +489,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Capacitors",
     name: "Ceramic capacitor",
     section: "5.3.2",
-    equation: "?p = ?b ? ?T ? ?C ? ?V ? ?Q ? ?E",
+    equation: "λp = λb — πT — πC — πV — πQ — πE",
     description: "Multilayer and disc ceramic capacitors.",
     baseRate: 0.0002,
     activationEnergy: 0.35,
@@ -501,7 +501,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Capacitors",
     name: "Tantalum capacitor",
     section: "5.3.2",
-    equation: "?p = ?b ? ?T ? ?C ? ?V ? ?Q ? ?E",
+    equation: "λp = λb — πT — πC — πV — πQ — πE",
     description: "Solid and wet tantalum electrolytic capacitors.",
     baseRate: 0.0008,
     activationEnergy: 0.35,
@@ -513,7 +513,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Capacitors",
     name: "Aluminium electrolytic capacitor",
     section: "5.3.2",
-    equation: "?p = ?b ? ?T ? ?C ? ?V ? ?Q ? ?E",
+    equation: "λp = λb — πT — πC — πV — πQ — πE",
     description: "Aluminium electrolytic capacitors.",
     baseRate: 0.0003,
     activationEnergy: 0.35,
@@ -525,7 +525,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Capacitors",
     name: "Plastic film capacitor",
     section: "5.3.2",
-    equation: "?p = ?b ? ?T ? ?C ? ?V ? ?Q ? ?E",
+    equation: "λp = λb — πT — πC — πV — πQ — πE",
     description: "Polyester, polypropylene and polystyrene film capacitors.",
     baseRate: 0.0002,
     activationEnergy: 0.35,
@@ -537,7 +537,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Capacitors",
     name: "Mica capacitor",
     section: "5.3.2",
-    equation: "?p = ?b ? ?T ? ?C ? ?V ? ?Q ? ?E",
+    equation: "λp = λb — πT — πC — πV — πQ — πE",
     description: "Silver-mica and clamped-mica capacitors.",
     baseRate: 0.0005,
     activationEnergy: 0.35,
@@ -549,7 +549,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Capacitors",
     name: "Glass capacitor",
     section: "5.3.2",
-    equation: "?p = ?b ? ?T ? ?C ? ?V ? ?Q ? ?E",
+    equation: "λp = λb — πT — πC — πV — πQ — πE",
     description: "Glass-dielectric capacitors.",
     baseRate: 0.0005,
     activationEnergy: 0.35,
@@ -563,7 +563,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Inductive devices",
     name: "Fixed inductor",
     section: "5.3.3",
-    equation: "?p = ?b ? ?T ? ?C ? ?Q ? ?E",
+    equation: "λp = λb — πT — πC — πQ — πE",
     description: "Fixed and variable inductors, chokes and coils.",
     baseRate: 0.0002,
     activationEnergy: 0.35,
@@ -574,7 +574,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Inductive devices",
     name: "Transformer",
     section: "5.3.3",
-    equation: "?p = ?b ? ?T ? ?C ? ?Q ? ?E",
+    equation: "λp = λb — πT — πC — πQ — πE",
     description: "Power, pulse and signal transformers.",
     baseRate: 0.0003,
     activationEnergy: 0.35,
@@ -587,7 +587,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Discrete semiconductors",
     name: "Low-frequency diode",
     section: "5.2",
-    equation: "?p = ?b ? ?T ? ?S ? ?C ? ?Q ? ?E",
+    equation: "λp = λb — πT — πS — πC — πQ — πE",
     description: "General-purpose and rectifier diodes at low frequency.",
     baseRate: 0.003,
     activationEnergy: 0.35,
@@ -599,7 +599,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Discrete semiconductors",
     name: "High-frequency diode",
     section: "5.2",
-    equation: "?p = ?b ? ?T ? ?S ? ?C ? ?Q ? ?E",
+    equation: "λp = λb — πT — πS — πC — πQ — πE",
     description: "Switching, Schottky and fast-recovery diodes.",
     baseRate: 0.005,
     activationEnergy: 0.35,
@@ -611,7 +611,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Discrete semiconductors",
     name: "Zener / voltage-reference diode",
     section: "5.2",
-    equation: "?p = ?b ? ?T ? ?S ? ?C ? ?Q ? ?E",
+    equation: "λp = λb — πT — πS — πC — πQ — πE",
     description: "Voltage-regulating and reference diodes.",
     baseRate: 0.003,
     activationEnergy: 0.35,
@@ -623,7 +623,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Discrete semiconductors",
     name: "Light-emitting diode",
     section: "5.2",
-    equation: "?p = ?b ? ?T ? ?Q ? ?E",
+    equation: "λp = λb — πT — πQ — πE",
     description: "Indicator and display LEDs.",
     baseRate: 0.0005,
     activationEnergy: 0.35,
@@ -634,7 +634,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Discrete semiconductors",
     name: "Low-frequency transistor",
     section: "5.2",
-    equation: "?p = ?b ? ?T ? ?A ? ?Q ? ?E",
+    equation: "λp = λb — πT — πA — πQ — πE",
     description: "Bipolar small-signal transistors at low frequency.",
     baseRate: 0.00074,
     activationEnergy: 0.35,
@@ -645,7 +645,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Discrete semiconductors",
     name: "High-frequency transistor",
     section: "5.2",
-    equation: "?p = ?b ? ?T ? ?A ? ?Q ? ?E",
+    equation: "λp = λb — πT — πA — πQ — πE",
     description: "RF and fast-switching bipolar transistors.",
     baseRate: 0.0018,
     activationEnergy: 0.35,
@@ -656,7 +656,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Discrete semiconductors",
     name: "Power transistor",
     section: "5.2",
-    equation: "?p = ?b ? ?T ? ?A ? ?Q ? ?E",
+    equation: "λp = λb — πT — πA — πQ — πE",
     description: "Power bipolar transistors.",
     baseRate: 0.0021,
     activationEnergy: 0.35,
@@ -667,7 +667,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Discrete semiconductors",
     name: "Field-effect transistor",
     section: "5.2",
-    equation: "?p = ?b ? ?T ? ?A ? ?Q ? ?E",
+    equation: "λp = λb — πT — πA — πQ — πE",
     description: "JFET and MOSFET discrete devices.",
     baseRate: 0.0012,
     activationEnergy: 0.35,
@@ -678,7 +678,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Discrete semiconductors",
     name: "Thyristor / SCR",
     section: "5.2",
-    equation: "?p = ?b ? ?T ? ?A ? ?Q ? ?E",
+    equation: "λp = λb — πT — πA — πQ — πE",
     description: "Silicon-controlled rectifiers and triacs.",
     baseRate: 0.0044,
     activationEnergy: 0.35,
@@ -694,7 +694,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Microcircuits",
     name: "Hybrid microcircuit",
     section: "5.1",
-    equation: "?p = ?b ? ?T ? ?Q ? ?E",
+    equation: "λp = λb — πT — πQ — πE",
     description: "Thick- and thin-film hybrid assemblies.",
     baseRate: 0.0005,
     activationEnergy: 0.35,
@@ -707,7 +707,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Electromechanical",
     name: "Electromechanical relay",
     section: "5.4.1",
-    equation: "?p = ?b ? ?T ? ?L ? ?C ? ?Q ? ?E",
+    equation: "λp = λb — πT — πL — πC — πQ — πE",
     description: "General-purpose, sensitive and latching relays.",
     baseRate: 0.005,
     activationEnergy: 0.35,
@@ -718,7 +718,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Electromechanical",
     name: "Switch",
     section: "5.4.2",
-    equation: "?p = ?b ? ?T ? ?L ? ?C ? ?Q ? ?E",
+    equation: "λp = λb — πT — πL — πC — πQ — πE",
     description: "Toggle, pushbutton, rotary and limit switches.",
     baseRate: 0.001,
     activationEnergy: 0.35,
@@ -729,8 +729,8 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Electromechanical",
     name: "Connector",
     section: "5.4.3",
-    equation: "?p = ?b ? N ? ?T ? ?K ? ?Q ? ?E",
-    description: "Multi-contact electrical connectors; ?b is per contact.",
+    equation: "λp = λb — N — πT — πK — πQ — πE",
+    description: "Multi-contact electrical connectors; λb is per contact.",
     baseRate: 0.0002,
     activationEnergy: 0.35,
     factors: [
@@ -752,8 +752,8 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Other",
     name: "Printed circuit board",
     section: "5.5.1",
-    equation: "?p = ?b ? L ? ?T ? ?Q ? ?E",
-    description: "Rigid printed circuit board; ?b is per layer.",
+    equation: "λp = λb — L — πT — πQ — πE",
+    description: "Rigid printed circuit board; λb is per layer.",
     baseRate: 0.00026,
     activationEnergy: 0.35,
     factors: [
@@ -771,7 +771,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Other",
     name: "Interconnection assembly",
     section: "5.5.2",
-    equation: "?p = ?b ? ?T ? ?Q ? ?E",
+    equation: "λp = λb — πT — πQ — πE",
     description: "Backplanes, wire-wrap and soldered interconnection assemblies.",
     baseRate: 0.00003,
     activationEnergy: 0.35,
@@ -782,7 +782,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Other",
     name: "Crystal / oscillator",
     section: "5.5",
-    equation: "?p = ?b ? ?T ? ?Q ? ?E",
+    equation: "λp = λb — πT — πQ — πE",
     description: "Quartz crystals and clock oscillators.",
     baseRate: 0.0005,
     activationEnergy: 0.35,
@@ -793,7 +793,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Other",
     name: "Fuse",
     section: "5.5",
-    equation: "?p = ?b ? ?T ? ?Q ? ?E",
+    equation: "λp = λb — πT — πQ — πE",
     description: "Cartridge and resettable fuses.",
     baseRate: 0.0005,
     activationEnergy: 0.35,
@@ -804,7 +804,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Other",
     name: "Indicator lamp",
     section: "5.5",
-    equation: "?p = ?b ? ?T ? ?Q ? ?E",
+    equation: "λp = λb — πT — πQ — πE",
     description: "Incandescent and neon indicator lamps.",
     baseRate: 0.001,
     activationEnergy: 0.35,
@@ -815,7 +815,7 @@ export const MIL217F_MODELS: Mil217fModelDef[] = [
     category: "Other",
     name: "Generic electronic part",
     section: "5.6",
-    equation: "?p = ?b ? ?T ? ?Q ? ?E",
+    equation: "λp = λb — πT — πQ — πE",
     description: "Fallback model for a part without a dedicated handbook family.",
     baseRate: 0.001,
     activationEnergy: 0.35,
@@ -923,7 +923,7 @@ export function analyzeMil217f(parts: Mil217fPart[], options: Mil217fOptions): M
   }
 
   if (!parts.length) warnings.push("No parts yet. Import the Data Register or add a part to start the prediction.");
-  if (options.ambient + options.temperatureRise > 125) warnings.push("Junction temperature exceeds 125 ?C; confirm the part rating and derating.");
+  if (options.ambient + options.temperatureRise > 125) warnings.push("Junction temperature exceeds 125 °C; confirm the part rating and derating.");
   if (options.method === "count") warnings.push("Parts Count is an early estimate. Use Parts Stress once the part stresses are known.");
   if (results.some(result => result.lambdaP <= 0)) warnings.push("One or more parts have a zero or invalid failure rate; check the model inputs.");
 
@@ -939,7 +939,7 @@ export function analyzeMil217f(parts: Mil217fPart[], options: Mil217fOptions): M
 }
 
 export function formatMil217fRate(value: number) {
-  if (!Number.isFinite(value) || value <= 0) return "?";
+  if (!Number.isFinite(value) || value <= 0) return "—";
   if (value >= 1e-3) return value.toExponential(3);
   if (value >= 1e-6) return value.toExponential(3);
   return value.toExponential(3);

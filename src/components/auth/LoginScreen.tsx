@@ -7,11 +7,6 @@ import { Icons } from "@/lib/icons";
 import { Card } from "@/components/ui/card";
 import { primeAccountSession } from "@/services/auth/session";
 
-/** Built-in evaluation account. Hide the hint with NEXT_PUBLIC_SHOW_TEST_ACCESS=off. */
-const SHOW_TEST_ACCESS = process.env.NEXT_PUBLIC_SHOW_TEST_ACCESS !== "off";
-const TEST_USERNAME = "test";
-const TEST_PASSWORD = "test";
-
 export default function LoginScreen() {
   const router = useRouter();
   const [username, setUsername] = useState("");
@@ -22,15 +17,11 @@ export default function LoginScreen() {
   const [invite, setInvite] = useState("");
   const signInRef = useRef<HTMLButtonElement | null>(null);
 
-  function useTestCredentials() {
-    setUsername(TEST_USERNAME);
-    setPassword(TEST_PASSWORD);
-    setError("");
-    setShowPassword(false);
-    signInRef.current?.focus();
-  }
-
-  useEffect(() => { setInvite(new URLSearchParams(window.location.search).get("invite") ?? ""); }, []);
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    setInvite(query.get("invite") ?? "");
+    setError(query.get("error") ?? "");
+  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -80,20 +71,26 @@ export default function LoginScreen() {
         <label>Password<div className="password-field"><input type={showPassword ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password"/><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Hide" : "Show"}</button></div></label>
         {error && <div className="form-error" role="alert">{error}</div>}
         <button className="primary-button login-button" type="submit" disabled={pending} ref={signInRef}>{pending ? "Signing in…" : "Sign in"} <span>→</span></button>
-        {invite && <div className="cloud-login" aria-label="Subscriber cloud sign-in"><p>Invited subscriber access</p><a className="secondary-button" href={`/api/auth/google?invite=${encodeURIComponent(invite)}`}>Continue with Google Drive</a><a className="secondary-button" href={`/api/auth/microsoft?invite=${encodeURIComponent(invite)}`}>Continue with Microsoft 365</a><small>Your RAMSport files will be created in your connected cloud storage.</small></div>}
       </form>
-      {SHOW_TEST_ACCESS && <aside className="login-tester" aria-label="Test access">
+      <aside className="login-tester cloud-access" aria-label="Sign in with your cloud account">
         <div className="login-tester-head">
-          <span className="login-tester-badge">Test access</span>
-          <span className="login-tester-note">Evaluation account</span>
+          <span className="login-tester-badge">Cloud sign-in</span>
+          <span className="login-tester-note">Choose your work account</span>
         </div>
-        <p>Review every module with the shared test account. Please keep confidential project data out of the test workspace.</p>
-        <div className="login-tester-row">
-          <span><b>Username</b><code>{TEST_USERNAME}</code></span>
-          <span><b>Password</b><code>{TEST_PASSWORD}</code></span>
+        <div className="cloud-access-options">
+          <a className="cloud-access-option" href={`/api/auth/google${invite ? `?invite=${encodeURIComponent(invite)}` : ""}`}>
+            <span className="cloud-access-icon google-icon" aria-hidden="true">G</span>
+            <span><strong>Continue with Google</strong><small>Google Drive · Gmail or Google Workspace</small></span>
+            <span className="cloud-access-arrow" aria-hidden="true">→</span>
+          </a>
+          <a className="cloud-access-option" href={`/api/auth/microsoft${invite ? `?invite=${encodeURIComponent(invite)}` : ""}`}>
+            <span className="cloud-access-icon microsoft-icon" aria-hidden="true"><i/><i/><i/><i/></span>
+            <span><strong>Continue with Microsoft</strong><small>OneDrive · personal or work account</small></span>
+            <span className="cloud-access-arrow" aria-hidden="true">→</span>
+          </a>
         </div>
-        <button type="button" className="login-tester-fill" onClick={useTestCredentials}><Icons.users/> Use test credentials</button>
-      </aside>}
+        <p className="cloud-access-note">Use Google Drive or Microsoft OneDrive to keep engineering files with your organization.</p>
+      </aside>
     </Card>
     </section>
   </main>;

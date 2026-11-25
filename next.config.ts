@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
  *
  * The browser calls the same-origin `/api/*` contract. Route handlers persist
  * accounts, project files, profiles and module snapshots on the server using
- * MongoDB when `MONGODB_URI` is configured (recommended for production) or a
+ * PostgreSQL when `DATABASE_URL` is configured (recommended for production) or a
  * local filesystem store during development.
  */
 const isDevelopment = process.env.NODE_ENV !== "production";
@@ -33,8 +33,8 @@ const nextConfig: NextConfig = {
   agentRules: false,
   poweredByHeader: false,
   images: { unoptimized: true },
-  // The MongoDB driver is a native Node package; keep it out of the bundler.
-  serverExternalPackages: ["mongodb"],
+  // The PostgreSQL driver is a Node package; keep it out of the bundler.
+  serverExternalPackages: ["pg"],
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

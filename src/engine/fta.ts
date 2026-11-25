@@ -18,9 +18,9 @@ export function evaluateGate(type: FtaGateType | string, inputs: number[]) {
 }
 
 export function gateFormula(type?: FtaGateType | string) {
-  if (!type) return "Q(t) = 1 - e^(-lambda t)";
-  if (type === "gate and") return "AND: Q = product(Qi)";
-  if (type === "gate xor") return "XOR: Q = sum[Qi product(1 - Qj)]";
-  if (type === "gate not") return "NOT: Q = 1 - Q1";
-  return "OR: Q = 1 - product(1 - Qi)";
+  if (!type) return "Q(t) = 1 − e^(−λt)";
+  if (type === "gate and") return "AND: Q = Q₁ × Q₂ × … × Qₙ";
+  if (type === "gate xor") return "XOR: Q is the probability that exactly one input event occurs.";
+  if (type === "gate not") return "NOT: Q = 1 − Q₁";
+  return "OR: Q = 1 − (1 − Q₁) × (1 − Q₂) × … × (1 − Qₙ)";
 }

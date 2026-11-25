@@ -152,7 +152,7 @@ export default function WeibullPlot({ analysis, suspendedTimes = [] }: Props) {
       <line className="wbl-axis" x1={MARGIN.left} x2={MARGIN.left + PLOT_WIDTH} y1={MARGIN.top + PLOT_HEIGHT} y2={MARGIN.top + PLOT_HEIGHT}/>
 
       <text className="wbl-axis-title" x={MARGIN.left + PLOT_WIDTH / 2} y={HEIGHT - 14} textAnchor="middle">
-        Time / cycles / life measure{t0 > 0 ? ` (t ? t?, t? = ${tickLabel(t0)})` : ""}
+        Time / cycles / life measure{t0 > 0 ? ` (t — t₀, t₀ = ${tickLabel(t0)})` : ""}
       </text>
       <text className="wbl-axis-title" x={18} y={MARGIN.top + PLOT_HEIGHT / 2} textAnchor="middle" transform={`rotate(-90 18 ${MARGIN.top + PLOT_HEIGHT / 2})`}>
         Cumulative failure probability F(t)
@@ -177,7 +177,7 @@ export default function WeibullPlot({ analysis, suspendedTimes = [] }: Props) {
             </g>
           )}
           <circle className="wbl-point" cx={point.x} cy={point.y} r="4.4">
-            <title>{`t = ${tickLabel(point.time)} ? F = ${(point.medianRank * 100).toFixed(1)}%`}</title>
+            <title>{`t = ${tickLabel(point.time)} — F = ${(point.medianRank * 100).toFixed(1)}%`}</title>
           </circle>
         </g>
       ))}
@@ -202,7 +202,7 @@ export default function WeibullPlot({ analysis, suspendedTimes = [] }: Props) {
       </g>
 
       <text className="wbl-caption" x={WIDTH - MARGIN.right} y={MARGIN.top + 14} textAnchor="end">
-        {`? = ${analysis.beta.toFixed(3)}  ?  ? = ${analysis.eta.toFixed(2)}${analysis.t0 ? `  ?  t? = ${analysis.t0.toFixed(2)}` : ""}`}
+        {`β = ${analysis.beta.toFixed(3)}  —  η = ${analysis.eta.toFixed(2)}${analysis.t0 ? `  —  t₀ = ${analysis.t0.toFixed(2)}` : ""}`}
       </text>
     </svg>
   );

@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { File, FileChartLine, FileCode, FileJson, FileSpreadsheet, FileText, Folder, FolderOpen, LayoutGrid, List, Microchip, PanelRight, PanelRightClose } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, File, FileChartLine, FileCode, FileJson, FileSpreadsheet, FileText, Folder, FolderOpen, LayoutGrid, List, Microchip, PanelRight, PanelRightClose, RefreshCw, X } from "lucide-react";
 import { Icons } from "@/lib/icons";
 import { documentHref } from "@/lib/document-context";
-import { formatBytes, formatModified } from "@/lib/format";
+import { formatModified } from "@/lib/format";
 import { isDiagramState, isFmecaDocument, isMil217fDocument, isWeibullDocument } from "@/data/workspace";
 import type { FmecaDocument, Mil217fDocument } from "@/data/workspace";
 import { DOCUMENT_KINDS, documentKindDef, type DocumentKind } from "@/lib/document-kinds";
@@ -44,13 +44,9 @@ function sortEntries(entries: FileEntry[], sort: SortMode) {
   });
 }
 
-function totalBytes(entries: FileEntry[]): number {
-  return entries.reduce((sum, entry) => sum + (entry.size ?? 0) + (entry.children ? totalBytes(entry.children) : 0), 0);
-}
-
 async function readPayload<T>(response: Response) {
   const data = await response.json() as T & { error?: string };
-  if (!response.ok) throw new Error(data.error || "The server workspace could not be updated.");
+  if (!response.ok) throw new Error(data.error || "The project files could not be updated.");
   return data;
 }
 
@@ -68,8 +64,8 @@ function entryIcon(type: FileEntry["type"]) {
 }
 
 function formatCell(value: unknown) {
-  if (value === null || value === undefined) return "?";
-  if (typeof value === "object") return Array.isArray(value) ? `${value.length} items` : "?";
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "object") return Array.isArray(value) ? `${value.length} items` : "—";
   return String(value).slice(0, 48);
 }
 
@@ -85,7 +81,7 @@ function previewTable(rows: unknown[]) {
         <thead><tr>{keys.map(key => <th key={key} scope="col">{key}</th>)}</tr></thead>
         <tbody>{shown.map((row, rowIndex) => <tr key={`row-${rowIndex}`}>{keys.map(key => <td key={key}>{formatCell(row[key])}</td>)}</tr>)}</tbody>
       </table>
-      {hidden > 0 && <p className="file-preview-note">+ {hidden} more record{hidden === 1 ? "" : "s"} ? open the file to see everything.</p>}
+      {hidden > 0 && <p className="file-preview-note">+ {hidden} more record{hidden === 1 ? "" : "s"} — open the file to see everything.</p>}
     </div>
   );
 }
@@ -106,7 +102,7 @@ function weibullPreview(points: { time: number; quantity: number; suspended: boo
           </tr>
         ))}</tbody>
       </table>
-      {hidden > 0 && <p className="file-preview-note">+ {hidden} more record{hidden === 1 ? "" : "s"} ? open the file to see everything.</p>}
+      {hidden > 0 && <p className="file-preview-note">+ {hidden} more record{hidden === 1 ? "" : "s"} — open the file to see everything.</p>}
     </div>
   );
 }
@@ -128,7 +124,7 @@ function mil217fPreview(document: Mil217fDocument) {
           </tr>
         ))}</tbody>
       </table>
-      {hidden > 0 && <p className="file-preview-note">+ {hidden} more part{hidden === 1 ? "" : "s"} ? open the file to see everything.</p>}
+      {hidden > 0 && <p className="file-preview-note">+ {hidden} more part{hidden === 1 ? "" : "s"} — open the file to see everything.</p>}
     </div>
   );
 }
@@ -150,13 +146,13 @@ function fmecaPreview(document: FmecaDocument) {
           </tr>
         ))}</tbody>
       </table>
-      {hidden > 0 && <p className="file-preview-note">+ {hidden} more item{hidden === 1 ? "" : "s"} ? open the file to see everything.</p>}
+      {hidden > 0 && <p className="file-preview-note">+ {hidden} more item{hidden === 1 ? "" : "s"} — open the file to see everything.</p>}
     </div>
   );
 }
 
 function truncateJson(value: string, max = 1600) {
-  return value.length > max ? `${value.slice(0, max)}\n?` : value;
+  return value.length > max ? `${value.slice(0, max)}…` : value;
 }
 
 export default function FileManager() {
@@ -177,7 +173,7 @@ export default function FileManager() {
   const [filePreview, setFilePreview] = useState<FilePreviewState>({ path: "", loading: false, data: null, size: null, error: "" });
   const [editing, setEditing] = useState<EditingState | null>(null);
   const [view, setView] = useState<BrowserView>("details");
-  const [previewOpen, setPreviewOpen] = useState(true);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [previewWidth, setPreviewWidth] = useState(340);
   const [resizing, setResizing] = useState(false);
   const editingRef = useRef<EditingState | null>(null);
@@ -229,17 +225,21 @@ export default function FileManager() {
     setError("");
     try {
       const response = await fetch("/api/files", { cache: "no-store", signal });
+      if (response.status === 401 || response.status === 403) {
+        router.replace("/login");
+        return;
+      }
       const data = await readPayload<Partial<FilesPayload>>(response);
       setEntries(Array.isArray(data.entries) ? data.entries : []);
       setRecent(Array.isArray(data.recent) ? data.recent : []);
       setStats(data.stats ?? EMPTY_STATS);
     } catch (reason) {
       if (reason instanceof DOMException && reason.name === "AbortError") return;
-      setError(reason instanceof Error ? reason.message : "The server workspace could not be read.");
+      setError(reason instanceof Error ? reason.message : "The project files could not be opened.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -348,7 +348,7 @@ export default function FileManager() {
       await load();
       return result;
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The server workspace could not be updated.");
+      setError(reason instanceof Error ? reason.message : "The project files could not be updated.");
       return null;
     } finally {
       setBusy(false);
@@ -492,10 +492,10 @@ export default function FileManager() {
 
   async function removeEntry(entry: FileEntry) {
     const message = isFolderEntry(entry)
-      ? `${entry.name} and everything inside it will be removed from the workspace. This cannot be undone.`
-      : `${entry.name} will be removed from the server workspace. This cannot be undone.`;
+      ? `${entry.name} and everything inside it will be permanently removed. This cannot be undone.`
+      : `${entry.name} will be permanently removed. This cannot be undone.`;
     const confirmed = await dialog.confirm({
-      title: `Delete ${entry.name}?`,
+      title: `Delete ${entry.name}`,
       message,
       confirmLabel: isFolderEntry(entry) ? "Delete folder" : "Delete file",
       tone: "danger",
@@ -597,19 +597,18 @@ export default function FileManager() {
 
   const title = searching ? "Search results" : place === "recent" ? "Recent files" : currentEntry?.name ?? "All files";
   const subtitle = searching
-    ? `${displayEntries.length} item${displayEntries.length === 1 ? "" : "s"} matching ?${searchTerm}?`
+    ? `${displayEntries.length} item${displayEntries.length === 1 ? "" : "s"} matching “${searchTerm}”`
     : place === "recent"
       ? `${displayEntries.length} recently opened document${displayEntries.length === 1 ? "" : "s"}`
       : currentEntry
-        ? `${folderCount} folder${folderCount === 1 ? "" : "s"} ? ${fileCount} file${fileCount === 1 ? "" : "s"} in this folder`
-        : `${projects.length} project${projects.length === 1 ? "" : "s"} ? ${stats.files} file${stats.files === 1 ? "" : "s"} in the workspace`;
+        ? `${folderCount} folder${folderCount === 1 ? "" : "s"} — ${fileCount} file${fileCount === 1 ? "" : "s"} in this folder`
+        : projects.length ? `${projects.length} project${projects.length === 1 ? "" : "s"}` : "Create a project to begin";
 
   // --- Right-hand preview pane ------------------------------------------------
   const previewEntry = selectedEntry;
   const overviewEntry = previewEntry && isFolderEntry(previewEntry) ? previewEntry : !previewEntry ? currentEntry : null;
   const overviewChildren = overviewEntry ? overviewEntry.children ?? [] : entries;
   const previewChildren = overviewChildren;
-  const previewSize = previewEntry && filePreview.path === previewEntry.path && filePreview.size !== null ? filePreview.size : previewEntry?.size ?? 0;
   const diagram = previewEntry && (previewEntry.type === "rbd" || previewEntry.type === "fta")
     && filePreview.path === previewEntry.path && isDiagramState(filePreview.data)
     ? { kind: previewEntry.type, state: filePreview.data }
@@ -617,32 +616,34 @@ export default function FileManager() {
 
   const previewContent = !previewEntry || isFolderEntry(previewEntry) ? null
     : filePreview.path !== previewEntry.path || filePreview.loading
-      ? <p className="file-preview-note">Loading preview?</p>
+      ? <p className="file-preview-note">Loading preview.</p>
       : filePreview.error
         ? <p className="file-preview-note file-preview-warning">{filePreview.error}</p>
         : diagram
           ? <>
-              {diagram.state.nodes.length > 0 && <p className="file-preview-note">Read-only preview ? {diagram.state.nodes.length} block{diagram.state.nodes.length === 1 ? "" : "s"} ? {diagram.state.edges.length} connection{diagram.state.edges.length === 1 ? "" : "s"}</p>}
+              {diagram.state.nodes.length > 0 && <p className="file-preview-note">Read-only preview — {diagram.state.nodes.length} block{diagram.state.nodes.length === 1 ? "" : "s"} — {diagram.state.edges.length} connection{diagram.state.edges.length === 1 ? "" : "s"}</p>}
               <DiagramPreview kind={diagram.kind} state={diagram.state}/>
             </>
           : previewEntry.type === "weibull" && filePreview.path === previewEntry.path && isWeibullDocument(filePreview.data)
             ? <>
                 <p className="file-preview-note">
-                  Weibull life-data document ? {filePreview.data.points.length} record{filePreview.data.points.length === 1 ? "" : "s"} ? {filePreview.data.options.method.toUpperCase()} ? {filePreview.data.options.regression === "y-on-x" ? "Y on X" : "X on Y"}{filePreview.data.options.threeParameter ? " ? 3-parameter" : ""}
+                  
+                  Weibull life-data document — {filePreview.data.points.length} record{filePreview.data.points.length === 1 ? "" : "s"} — {filePreview.data.options.method.toUpperCase()} — {filePreview.data.options.regression === "y-on-x" ? "Y on X" : "X on Y"}{filePreview.data.options.threeParameter ? " — 3-parameter" : ""}
                 </p>
                 {weibullPreview(filePreview.data.points)}
               </>
           : previewEntry.type === "mil217f" && filePreview.path === previewEntry.path && isMil217fDocument(filePreview.data)
             ? <>
                 <p className="file-preview-note">
-                  MIL-HDBK-217F prediction ? {filePreview.data.parts.length} part{filePreview.data.parts.length === 1 ? "" : "s"} ? {filePreview.data.options.method === "count" ? "Parts count" : "Parts stress"} ? {filePreview.data.options.environment}
+                  
+                  MIL-HDBK-217F prediction — {filePreview.data.parts.length} part{filePreview.data.parts.length === 1 ? "" : "s"} — {filePreview.data.options.method === "count" ? "Parts count" : "Parts stress"} — {filePreview.data.options.environment}
                 </p>
                 {mil217fPreview(filePreview.data)}
               </>
           : previewEntry.type === "fmeca" && filePreview.path === previewEntry.path && isFmecaDocument(filePreview.data)
             ? <>
                 <p className="file-preview-note">
-                  MIL-STD-1629A {filePreview.data.mode === "fmeca" ? "FMECA" : "FMEA"} worksheet ? {filePreview.data.items.length} item{filePreview.data.items.length === 1 ? "" : "s"}
+                  MIL-STD-1629A {filePreview.data.mode === "fmeca" ? "FMECA" : "FMEA"}  worksheet — {filePreview.data.items.length} item{filePreview.data.items.length === 1 ? "" : "s"}
                 </p>
                 {fmecaPreview(filePreview.data)}
               </>
@@ -660,27 +661,22 @@ export default function FileManager() {
       <span className={`file-preview-icon ${overviewEntry?.type ?? "project"}`}>{overviewEntry ? entryIcon(overviewEntry.type) : <Icons.grid aria-hidden="true"/>}</span>
       <div className="file-preview-title">
         <h3>{overviewEntry?.name ?? "All files"}</h3>
-        <p>{overviewEntry ? `${TYPE_LABELS[overviewEntry.type]} ? ${overviewEntry.path}` : "Workspace root"}</p>
+        <p>{overviewEntry ? TYPE_LABELS[overviewEntry.type] : "Project files"}</p>
       </div>
     </header>
     <div className="file-preview-body">
-      <div className="file-preview-meta">
-        <span>Location <b>{overviewEntry ? parentPath(overviewEntry.path) || "Workspace root" : "Workspace root"}</b></span>
-        <span>Contains <b>{previewChildren.length} item{previewChildren.length === 1 ? "" : "s"}</b></span>
-        {overviewEntry && <span>Modified <b>{formatModified(overviewEntry.modified)}</b></span>}
-        <span>Size <b>{formatBytes(totalBytes(previewChildren))}</b></span>
-      </div>
+      {overviewEntry && <div className="file-preview-meta"><span>Modified <b>{formatModified(overviewEntry.modified)}</b></span></div>}
       {previewChildren.length ? <>
-        <p className="file-preview-note">{overviewEntry ? "Folder contents" : "Projects in this workspace"}</p>
+        <p className="file-preview-note">{overviewEntry ? "Folder contents" : "Projects"}</p>
         <div className="file-preview-list">
           {previewChildren.slice(0, 14).map(child => <button key={child.path} type="button" onClick={() => isFolderEntry(child) ? jumpTo(child.path) : selectEntry(child)} title={child.path}>
             <span className={`file-preview-icon ${child.type}`}>{entryIcon(child.type)}</span>
             <span className="file-preview-name">{child.name}</span>
-            <small>{isFolderEntry(child) ? `${child.children?.length ?? 0} item${(child.children?.length ?? 0) === 1 ? "" : "s"}` : formatBytes(child.size)}</small>
+            <small>{isFolderEntry(child) ? "Folder" : TYPE_LABELS[child.type]}</small>
           </button>)}
         </div>
         {previewChildren.length > 14 && <p className="file-preview-note">+ {previewChildren.length - 14} more item{previewChildren.length - 14 === 1 ? "" : "s"} in the browser.</p>}
-      </> : <p className="file-preview-note">{overviewEntry ? "This folder is empty. Use New folder or New document to add something." : "No projects yet. Create your first project to start building a RAMS workspace."}</p>}
+      </> : <p className="file-preview-note">{overviewEntry ? "This folder is empty. Use New folder or New document to add something." : "No projects yet. Create your first RAMSport project to begin."}</p>}
     </div>
   </>;
 
@@ -689,13 +685,12 @@ export default function FileManager() {
       <span className={`file-preview-icon ${previewEntry.type}`}>{entryIcon(previewEntry.type)}</span>
       <div className="file-preview-title">
         <h3>{previewEntry.name}</h3>
-        <p>{TYPE_LABELS[previewEntry.type]} ? {previewEntry.path}</p>
+        <p>{TYPE_LABELS[previewEntry.type]}</p>
       </div>
     </header>
     <div className="file-preview-body">
       <div className="file-preview-meta">
         <span>Type <b>{TYPE_LABELS[previewEntry.type]}</b></span>
-        <span>Size <b>{formatBytes(previewSize)}</b></span>
         <span>Modified <b>{formatModified(previewEntry.modified)}</b></span>
       </div>
       {previewContent}
@@ -704,15 +699,15 @@ export default function FileManager() {
 
   function emptyState() {
     if (loading) {
-      return <div className="fb-loading" aria-label="Opening server workspace">
+      return <div className="fb-loading" aria-label="Opening project files">
         {Array.from({ length: 6 }, (_, index) => <span key={index} className="fb-skeleton"/>)}
       </div>;
     }
     if (searching) {
       return <div className="fb-empty">
         <span className="fb-empty-icon"><Icons.search aria-hidden="true"/></span>
-        <h3>No matches for ?{searchTerm}?</h3>
-        <p>Search covers every project, folder and document name in the workspace.</p>
+        <h3>No matches for “{searchTerm}”</h3>
+        <p>Search covers every project, folder and document name.</p>
         <div className="fb-empty-actions"><Button variant="outline" onClick={() => setQuery("")}>Clear search</Button></div>
       </div>;
     }
@@ -741,7 +736,7 @@ export default function FileManager() {
     return <div className="fb-empty">
       <span className="fb-empty-icon"><FolderOpen aria-hidden="true"/></span>
       <h3>This folder is empty</h3>
-      <p>There is nothing inside ?{currentEntry?.name ?? "this folder"}? yet. Add a subfolder or create a document here.</p>
+      <p>There is nothing inside {currentEntry?.name ?? "this folder"} yet. Add a subfolder or create a document here.</p>
       <div className="fb-empty-actions">
         <Button onClick={() => void createFolderInline()}><Icons.plus/><span>New folder</span></Button>
         <Button variant="outline" onClick={() => void createDocumentInline("data")}><Icons.file/><span>New document</span></Button>
@@ -758,10 +753,10 @@ export default function FileManager() {
     <header className="file-manager-toolbar fb-toolbar">
       <div className="fb-navigation-row">
         <div className="file-nav fb-nav">
-          <Button variant="ghost" size="icon" onClick={goBack} aria-label="Back" title="Back" disabled={!canGoBack || busy}>?</Button>
-          <Button variant="ghost" size="icon" onClick={goForward} aria-label="Forward" title="Forward" disabled={!canGoForward || busy}>?</Button>
-          <Button variant="ghost" size="icon" onClick={goUp} aria-label="Up one level" title="Up one level" disabled={!currentFolder || busy}>?</Button>
-          <Button variant="ghost" size="icon" onClick={() => void load()} aria-label="Refresh workspace" title="Refresh workspace" disabled={busy || loading}>?</Button>
+          <Button variant="ghost" size="icon" onClick={goBack} aria-label="Back" title="Back" disabled={!canGoBack || busy}><ArrowLeft/></Button>
+          <Button variant="ghost" size="icon" onClick={goForward} aria-label="Forward" title="Forward" disabled={!canGoForward || busy}><ArrowRight/></Button>
+          <Button variant="ghost" size="icon" onClick={goUp} aria-label="Up one level" title="Up one level" disabled={!currentFolder || busy}><ArrowUp/></Button>
+          <Button variant="ghost" size="icon" onClick={() => void load()} aria-label="Refresh files" title="Refresh" disabled={busy || loading}><RefreshCw/></Button>
         </div>
         <nav className="file-breadcrumb fb-address" aria-label="Folder path">
           <button type="button" className="fb-crumb" onClick={() => navigate("")} title="Home"><Icons.grid aria-hidden="true"/><span>Home</span></button>
@@ -825,7 +820,6 @@ export default function FileManager() {
           aria-pressed={previewOpen}
           title={previewOpen ? "Hide preview pane (Alt+P)" : "Show preview pane (Alt+P)"}
         >{previewOpen ? <PanelRightClose/> : <PanelRight/>}</Button>
-        <span className="fb-command-status"><Icons.shield aria-hidden="true"/> Server workspace</span>
       </div>
     </header>
 
@@ -847,14 +841,6 @@ export default function FileManager() {
           ><Icons.folder aria-hidden="true"/><span>{project.name}</span><em>{project.children?.length ?? 0}</em></button>)}
           {!projects.length && !loading && <button type="button" className="fb-side-link fb-side-create" onClick={() => void createProjectInline()}><Icons.plus aria-hidden="true"/><span>New project</span></button>}
         </div>
-        <div className="fb-storage">
-          <span className="fb-storage-icon"><Icons.shield aria-hidden="true"/></span>
-          <div>
-            <strong>Server workspace</strong>
-            <small>{stats.projects} project{stats.projects === 1 ? "" : "s"} ? {stats.files} file{stats.files === 1 ? "" : "s"}</small>
-            <small>{formatBytes(stats.bytes)} stored on the server</small>
-          </div>
-        </div>
       </aside>
 
       <div className="fb-main">
@@ -865,15 +851,6 @@ export default function FileManager() {
           <div className="fb-band-text">
             <h2>{title}</h2>
             <p>{subtitle}</p>
-          </div>
-          <div className="fb-band-chips">
-            {!searching && place === "browse" && <>
-              <span className="fb-chip"><b>{folderCount}</b> folder{folderCount === 1 ? "" : "s"}</span>
-              <span className="fb-chip"><b>{fileCount}</b> file{fileCount === 1 ? "" : "s"}</span>
-              <span className="fb-chip"><b>{formatBytes(totalBytes(children))}</b> total</span>
-            </>}
-            {searching && <span className="fb-chip"><b>{displayEntries.length}</b> match{displayEntries.length === 1 ? "" : "es"}</span>}
-            {place === "recent" && !searching && <span className="fb-chip"><b>{displayEntries.length}</b> recent</span>}
           </div>
           {currentEntry && place === "browse" && !searching && <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -890,13 +867,12 @@ export default function FileManager() {
           </DropdownMenu>}
         </header>
 
-        {error && <div className="file-error" role="alert">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss error">?</button></div>}
+        {error && <div className="file-error" role="alert">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X/></button></div>}
 
         {!loading && displayEntries.length > 0 && view === "details" && <div className="fb-columns" aria-hidden="true">
           <span>Name</span>
           <span className="fb-col-type">Type</span>
           <span className="fb-col-modified">Modified</span>
-          <span className="fb-col-size">Size</span>
         </div>}
 
         <div className="fb-scroll">
@@ -922,8 +898,8 @@ export default function FileManager() {
         </div>
 
         <footer className="fb-status">
-          <span>{stats.projects} project{stats.projects === 1 ? "" : "s"} ? {stats.files} file{stats.files === 1 ? "" : "s"} ? {formatBytes(stats.bytes)}</span>
-          <span>{busy ? "Saving?" : notice || (searching ? "Searching every project in the workspace" : "Click a folder to open it ? Enter opens ? Right-click for actions")}</span>
+          <span>{displayEntries.length} item{displayEntries.length === 1 ? "" : "s"}</span>
+          <span>{busy ? "Saving…" : notice || (searching ? "Searching all projects" : "Click a folder to open it — Enter opens — Right-click for actions")}</span>
         </footer>
       </div>
 
@@ -940,9 +916,9 @@ export default function FileManager() {
           onPointerDown={startPreviewResize}
           onKeyDown={resizePreviewByKeyboard}
           onDoubleClick={() => setPreviewWidth(PREVIEW_DEFAULT)}
-          title="Drag to resize ? double-click to reset"
+          title="Drag to resize — double-click to reset"
         />
-        <button type="button" className="fb-preview-close" onClick={() => setPreviewOpen(false)} aria-label="Hide preview pane" title="Hide preview pane (Alt+P)">?</button>
+        <button type="button" className="fb-preview-close" onClick={() => setPreviewOpen(false)} aria-label="Hide preview pane" title="Hide preview pane (Alt+P)"><X/></button>
         {previewNode}
       </section>}
     </section>

@@ -7,5 +7,38 @@
 @media(max-width:760px){.nova-nav-shell{padding:0 12px}.nova-nav{height:62px}.nova-model-notes,.nova-module-summary,.nova-contact-form{grid-template-columns:1fr}.nova-contact-form .wide,.nova-contact-form .nova-button{grid-column:1}.nova-footer{padding:60px 22px 22px}.nova-footer-links{grid-template-columns:1fr!important}.nova-footer-bottom{align-items:flex-start!important;flex-direction:column}.nova-module-list article{grid-template-columns:34px 1fr}.nova-module-list article p,.nova-module-list article b{grid-column:2}.nova-module-list article b{justify-self:start}}
 .nova-results small{font-size:9px}.nova-results strong{font-size:14px;line-height:1.35}.nova-model-notes b{font-size:12px}.nova-model-notes small{font-size:10px;line-height:1.4}.nova-audiences small,.nova-module-list article>span{font-size:11px}.nova-audiences p,.nova-benefit-grid p{font-size:14px}.nova-benefit-grid span{font-size:11px}.nova-module-list p{font-size:13px}.nova-module-list b{font-size:10px}.nova-module-summary span{font-size:12px}.nova-flow small{font-size:10px}.nova-flow p{font-size:13px}.nova-contact-form label{font-size:12px}.nova-footer-links a,.nova-footer-links span{font-size:13px}
 .nova-console-body>aside>strong{margin:0 8px 12px;color:#fff;font-size:13px}.nova-console-body>aside>small{margin:17px 8px 3px;color:#6f8a84;font-size:8px;font-weight:800;letter-spacing:.12em}.nova-console-body>aside>b{margin:0 8px;color:#a7bbb5;font-size:9px;font-weight:600;line-height:1.7}.nova-model header>div strong,.nova-model header>div small{display:block}.nova-model header>div small{margin-top:4px;color:#71807d;font-size:9px}.nova-model header>span{align-self:center;padding:7px 11px;border-radius:6px;background:#d9ff63;color:#22312d;font-size:9px;font-weight:800}.nova-workspace-strip{display:flex;gap:7px;margin-top:13px}.nova-workspace-strip b{padding:6px 8px;border:1px solid #d8dfda;border-radius:6px;background:#fff;color:#64736f;font-size:8px}.nova-model svg{margin:12px 0 4px}.nova-model svg text.sub{font-size:7px;font-weight:600;fill:#71807d}
+
+/* Public-site readability and interaction polish. */
+.nova-page{font-weight:500;text-rendering:optimizeLegibility}
+.nova-page p,.nova-page li{font-size:16px;line-height:1.7}
+.nova-page ::selection{background:#176f7d;color:#fff;text-shadow:none}
+.nova-hero ::selection,.nova-modules ::selection,.nova-footer ::selection{background:#d9ff63;color:#10201d}
+.nova-contact ::selection{background:#153d38;color:#fff}
+.nova-storage ::selection{background:#7c3aed;color:#fff}
+.nova-nav{font-size:14px}.nova-links,.nova-actions{font-size:14px}.nova-brand strong{font-size:17px}.nova-brand small{font-size:12px;opacity:.82}
+.nova-button,.nova-button.small{font-size:14px;font-weight:750}
+.nova-kicker{font-size:14px;font-weight:700;color:rgba(255,255,255,.84)}
+.nova-hero h1{color:#fff}
+.nova-lede{font-size:18px;font-weight:500;color:rgba(255,255,255,.82)}
+.nova-proof{font-size:14px;font-weight:650;color:rgba(255,255,255,.8)}
+.nova-proof span{display:inline-flex;align-items:center;gap:8px}.nova-proof span::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--lime)}
+.nova-window{font-size:12px}.nova-window b{font-size:11px}
+.nova-console-body{grid-template-columns:150px 1fr}.nova-console aside{padding:18px 10px;gap:3px}.nova-console aside span{padding:6px 9px;font-size:10px;color:rgba(255,255,255,.72)}.nova-console aside strong{font-size:14px}
+.nova-model header>div strong{font-size:15px}.nova-model header>div small{font-size:11px}.nova-model header>span{font-size:11px}.nova-workspace-strip b{font-size:10px}
+.nova-model svg{display:block;width:100%;height:auto;min-height:210px}
+.nova-results small{font-size:11px}.nova-results strong{font-size:15px}.nova-model-notes b{font-size:13px}.nova-model-notes small{font-size:11px}
+.nova-marquee{font-size:12px}
+.nova-label{font-size:13px}.nova-heading>p{font-size:17px;color:#40504c;font-weight:650}
+.nova-audiences small,.nova-benefit-grid span,.nova-module-list article>span{font-size:13px}.nova-audiences p,.nova-benefit-grid p,.nova-flow p{font-size:16px;color:#4b5e59;font-weight:500}.nova-audiences h3{font-size:28px}.nova-benefit-grid h3,.nova-flow h3{font-size:23px}
+.nova-modules h2{color:#fff}.nova-modules .nova-label{color:#b6c8c2}.nova-modules-intro>p:last-of-type{font-size:16px!important;color:rgba(255,255,255,.78)!important;font-weight:500}.nova-module-list h3{font-size:25px;color:#fff}.nova-module-list p{font-size:15px;color:rgba(255,255,255,.78);font-weight:500}.nova-module-list b{font-size:11px}.nova-module-summary span{font-size:14px;color:rgba(255,255,255,.76)}
+.nova-modules-intro{position:sticky;top:104px;align-self:start}.nova-module-list .live{grid-template-columns:45px 100px 1fr}.nova-contact-form label>span{font-weight:500;opacity:.7}.nova-contact-status{margin:0;font-size:13px;font-weight:700}.nova-contact-status.sent{color:#174c42}.nova-contact-status.error{color:#8b1d25}.nova-contact-form button:disabled{cursor:wait;opacity:.7}
+@media(max-width:1050px){.nova-modules-intro{position:static}.nova-module-list .live{grid-template-columns:45px 100px 1fr}}
+.nova-flow small{font-size:12px}
+.nova-storage{padding:105px max(5vw,40px);display:grid;grid-template-columns:.85fr 1.15fr;gap:8vw;background:#e8f5f1;color:#14211f}.nova-storage h2{max-width:680px;margin:24px 0 0;font-size:clamp(40px,5vw,72px);line-height:1.02;letter-spacing:-.05em}.nova-storage>div:last-child{padding:34px;border:1px solid rgba(20,33,31,.14);border-radius:24px;background:rgba(255,255,255,.72)}.nova-storage p{margin:0 0 20px;color:#324843}.nova-storage ul{display:grid;gap:12px;margin:0;padding:0;list-style:none}.nova-storage li{position:relative;padding-left:25px;color:#203b35;font-weight:600}.nova-storage li::before{content:"✓";position:absolute;left:0;color:#147565;font-weight:900}.nova-storage small{display:block;margin-top:22px;padding-top:18px;border-top:1px solid rgba(20,33,31,.12);font-size:13px;line-height:1.55;color:#536a64}
+.nova-contact>div:first-child>p:last-of-type{font-size:16px}.nova-boc{display:grid;gap:5px;max-width:650px;margin-top:22px;padding:16px 18px;border:1px solid rgba(20,33,31,.16);border-radius:14px;background:rgba(255,255,255,.34)}.nova-boc strong{font-size:15px}.nova-boc span{font-size:14px;line-height:1.55}.nova-contact-form label{font-size:14px}.nova-contact-form input,.nova-contact-form select,.nova-contact-form textarea{font-size:14px}
+.nova-contact-pending{align-content:center;min-height:210px}.nova-contact-pending strong{font-size:20px}.nova-contact-pending p{margin:0;color:#53625e;font-size:14px;line-height:1.6}.nova-contact-pending .nova-button{grid-column:1/-1;justify-self:start}.nova-contact-email{grid-column:1/-1;color:#173c36!important;font-size:14px!important;font-weight:750;border-bottom:1px solid rgba(20,33,31,.32)}.nova-storage-lead{font-size:20px!important;font-weight:750;line-height:1.45;color:#173c36!important}
+.nova-footer-links strong{font-size:13px}.nova-footer-links a,.nova-footer-links span{font-size:15px;color:rgba(255,255,255,.76)}.nova-footer-bottom{font-size:13px!important;color:rgba(255,255,255,.7)!important}.nova-footer-contact small{font-size:13px;color:rgba(255,255,255,.72)}
+@media(max-width:1050px){.nova-storage{grid-template-columns:1fr}}
+@media(max-width:760px){.nova-page p,.nova-page li{font-size:15px}.nova-storage{padding:75px 20px}.nova-storage>div:last-child{padding:24px}.nova-console-body{grid-template-columns:1fr}.nova-console aside{display:none}}
 .nova-audiences article>span{font-size:50px}.nova-benefit-grid span{font-size:14px}.nova-flow article>b{font-size:14px}.nova-module-summary strong{font-size:42px}.nova-module-list article>span{font-size:13px}
 

@@ -4,7 +4,7 @@
  * This module fulfils the same `/api/*` contract the application was written
  * against, but the implementation and the data now live on the server. Every
  * endpoint except sign-in requires a signed session cookie, and the account id
- * always comes from that cookie — never from the request body — so one account
+ * always comes from that cookie ? never from the request body ? so one account
  * cannot read or change another account's rows.
  */
 
@@ -24,10 +24,10 @@ import {
   transientCookie,
 } from "./session";
 import { authoriseUrl, cloudIdentity, exchangeCode } from "./cloud-provider";
-import { acceptInvitation, cloudStatus, createInvitation, oauthConfigured, saveCloudConnection, validateInvitation, type CloudProvider } from "./cloud-auth";
+import { acceptInvitation, authorizeSubscriber, cloudStatus, createInvitation, isSubscriberAuthorized, listSubscribers, oauthConfigured, revokeSubscriber, saveCloudConnection, validateInvitation, type CloudProvider } from "./cloud-auth";
 import { createCloudFolder, deleteCloudEntry, listCloudFiles, readCloudFile, renameCloudEntry, writeCloudFile } from "./cloud-files";
 import { loadCloudConnection } from "./cloud-auth";
-import { mutateRecord, readRecord, removeRecord, StorageWriteError, writeRecord } from "./store";
+import { mutateRecord, readRecord, removeRecord, StorageWriteError, usingPostgres, writeRecord } from "./store";
 import {
   findUserByAccountId,
   findUserByUsername,
@@ -93,7 +93,7 @@ async function requireUser(request: Request, administrator = false): Promise<Sto
   if (!session) throw new ApiError(401, "Authentication required.");
 
   const user = await findUserByAccountId(session.accountId);
-  if (!user) throw new ApiError(401, "Authentication required.");
+  if (!user || !user.active) throw new ApiError(401, "Authentication required.");
   if (administrator && user.role !== "admin") throw new ApiError(403, "Administrator access required.");
   return user;
 }
@@ -173,7 +173,7 @@ type FileNode = {
 // (\ / : * ? " < > |) stay banned so a name can never escape its folder.
 const NAME_PATTERN = /^[\p{L}\p{N} _.,'&()+!#@$%=;\[\]{}~-]{1,80}$/u;
 // Windows device names cannot be used as file names; the filesystem fallback
-// must refuse them so a name that works in MongoDB also works locally.
+// must refuse them so a name that works in PostgreSQL also works locally.
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 function validName(name: string) {
@@ -183,7 +183,7 @@ function validName(name: string) {
     && !/[. ]$/.test(name)
     && !WINDOWS_RESERVED.test(name);
 }
-const SAFE_EXTENSIONS = new Set(DOCUMENT_KINDS.map(entry => entry.extension));
+const SAFE_EXTENSIONS = new Set([...DOCUMENT_KINDS.map(entry => entry.extension), ".data"]);
 const MAX_DOCUMENT_BYTES = 2_000_000;
 const MAX_DEPTH = 8;
 const encoder = new TextEncoder();
@@ -242,7 +242,7 @@ function byteLength(value: string) {
 function safeName(value: string | null | undefined): string {
   const name = (value ?? "").trim();
   if (!validName(name)) {
-    throw badRequest("Use a valid name (letters, numbers, spaces and common punctuation; no \\ / : * ? \" < > |).");
+    throw badRequest("Use letters, numbers, spaces, and standard punctuation. Reserved filename characters are not allowed.");
   }
   return name;
 }
@@ -266,6 +266,7 @@ function fileType(name: string): FileNode["type"] {
   const extension = extensionOf(name).toLocaleLowerCase();
   if (extension === ".rbd") return "rbd";
   if (extension === ".fta") return "fta";
+  if (extension === ".dreg" || extension === ".data") return "data";
   if (extension === ".wbl") return "weibull";
   if (extension === ".217f") return "mil217f";
   if (extension === ".fmeca") return "fmeca";
@@ -493,7 +494,7 @@ async function login(request: Request): Promise<Response> {
   enforceLoginLimit(key);
   const user = await findUserByUsername(username);
   const valid = user?.passwordSalt && user.passwordHash ? await verifyHash(password, user.passwordSalt, user.passwordHash) : false;
-  if (!user || !valid) {
+  if (!user || !user.active || !valid) {
     recordLoginFailure(key);
     // A rejected attempt has no owner to write an audit row for, so it is not
     // attributed to any account. The attempt counter above still throttles
@@ -516,7 +517,7 @@ async function login(request: Request): Promise<Response> {
   }, 200, { "set-cookie": sessionCookie(token, request) });
 }
 
-type OAuthPending = { state: string; verifier: string; invitation: string; provider: CloudProvider };
+type OAuthPending = { state: string; verifier: string; invitation?: string; provider: CloudProvider };
 const OAUTH_COOKIE = "ramsport_oauth";
 
 function redirect(path: string, request: Request, cookie?: string) {
@@ -524,12 +525,14 @@ function redirect(path: string, request: Request, cookie?: string) {
 }
 
 async function startCloudLogin(request: Request, provider: CloudProvider): Promise<Response> {
-  if (!oauthConfigured(provider)) throw new ApiError(503, `${provider === "google" ? "Google" : "Microsoft"} sign-in has not been configured yet.`);
+  if (!oauthConfigured(provider)) return redirect(`/login?error=${encodeURIComponent(`${provider === "google" ? "Google" : "Microsoft"} sign-in is not available yet. Please contact the administrator.`)}`, request);
   const invitationToken = new URL(request.url).searchParams.get("invite");
-  if (!await validateInvitation(invitationToken)) throw new ApiError(403, "Use a valid invitation link to sign in.");
+  const invitation = invitationToken ? await validateInvitation(invitationToken) : null;
+  if (invitationToken && !invitation) throw new ApiError(403, "This invitation link is invalid or expired.");
+  if (invitation?.provider && invitation.provider !== provider) throw new ApiError(403, `This email account uses ${invitation.provider === "google" ? "Google Drive" : "Microsoft OneDrive"}.`);
   const state = randomBytes(24).toString("base64url"), verifier = randomBytes(48).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
-  const pending: OAuthPending = { state, verifier, invitation: invitationToken!, provider };
+  const pending: OAuthPending = { state, verifier, ...(invitationToken ? { invitation: invitationToken } : {}), provider };
   return new Response(null, { status: 302, headers: { location: authoriseUrl(request, provider, state, challenge), "set-cookie": transientCookie(OAUTH_COOKIE, Buffer.from(JSON.stringify(pending)).toString("base64url"), request) } });
 }
 
@@ -538,15 +541,17 @@ async function finishCloudLogin(request: Request, provider: CloudProvider): Prom
   const failure = query.get("error"); if (failure) return redirect(`/login?error=${encodeURIComponent("Cloud sign-in was cancelled.")}`, request);
   const raw = readCookie(request, OAUTH_COOKIE); let pending: OAuthPending | null = null;
   try { pending = raw ? JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as OAuthPending : null; } catch { pending = null; }
-  if (!pending || pending.provider !== provider || pending.state !== query.get("state") || !query.get("code")) throw new ApiError(403, "The sign-in request has expired. Please start again from your invitation.");
+  if (!pending || pending.provider !== provider || pending.state !== query.get("state") || !query.get("code")) throw new ApiError(403, "The sign-in request has expired. Please start again from the login page.");
   const tokens = await exchangeCode(request, provider, query.get("code")!, pending.verifier);
   const connection = await cloudIdentity(provider, tokens);
-  if (!await validateInvitation(pending.invitation, connection.email)) throw new ApiError(403, "This invitation does not match the cloud account.");
+  if (pending.invitation && !await validateInvitation(pending.invitation, connection.email)) return redirect("/unauthorized", request);
+  if (!await isSubscriberAuthorized(connection.email)) return redirect("/unauthorized", request);
   const user = await upsertCloudUser(connection.email, provider); await saveCloudConnection(user.accountId, connection);
   for (const folder of ["Projects", "Autosave"]) { try { await createCloudFolder(connection, folder); } catch { /* Existing folders are expected on reconnect. */ } }
-  await acceptInvitation(pending.invitation); await appendAudit(user, "auth.cloud-login", provider);
+  if (pending.invitation) await acceptInvitation(pending.invitation);
+  await appendAudit(user, "auth.cloud-login", provider);
   const token = await createSessionToken({ accountId: user.accountId, username: user.username, role: user.role, signedInAt: nowIso() });
-  return new Response(null, { status: 302, headers: { location: new URL("/dashboard", request.url).toString(), "set-cookie": sessionCookie(token, request) } });
+  return new Response(null, { status: 302, headers: { location: new URL("/dashboard?tab-session=activate", request.url).toString(), "set-cookie": sessionCookie(token, request) } });
 }
 
 async function sendInvitation(request: Request, user: StoredUser): Promise<Response> {
@@ -554,11 +559,29 @@ async function sendInvitation(request: Request, user: StoredUser): Promise<Respo
   const email = String(payload?.email ?? "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw badRequest("Enter a valid subscriber email address.");
   const { invitation, token } = await createInvitation(email, user.username);
-  const inviteUrl = new URL(`/login?invite=${encodeURIComponent(token)}`, request.url).toString();
-  const resendKey = process.env.RESEND_API_KEY?.trim(), sender = process.env.RESEND_FROM?.trim();
-  if (resendKey && sender) await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: `Bearer ${resendKey}`, "content-type": "application/json" }, body: JSON.stringify({ from: sender, to: [email], subject: "Your RAMSport invitation", html: `<p>You have been invited to RAMSport.</p><p><a href="${inviteUrl}">Open your secure sign-in link</a></p><p>This link expires in seven days.</p>` }) });
+  const providerQuery = invitation.provider ? `&provider=${invitation.provider}` : "";
+  const inviteUrl = new URL(`/login?invite=${encodeURIComponent(token)}${providerQuery}`, request.url).toString();
+  // Mail delivery is intentionally not connected until RAMSport has a
+  // dedicated application mailbox. The administrator can copy this secure,
+  // one-time invitation link without involving a personal email account.
   await appendAudit(user, "subscriber.invite", email);
-  return json({ ok: true, email: invitation.email, expiresAt: invitation.expiresAt, inviteUrl: resendKey && sender ? undefined : inviteUrl });
+  return json({ ok: true, email: invitation.email, provider: invitation.provider, expiresAt: invitation.expiresAt, inviteUrl });
+}
+
+async function manageSubscriber(request: Request, user: StoredUser): Promise<Response> {
+  const payload = await request.json().catch(() => null) as { email?: string; expiresAt?: string } | null;
+  const email = String(payload?.email ?? "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw badRequest("Enter a valid subscriber email address.");
+  if (request.method === "DELETE") {
+    await revokeSubscriber(email);
+    await updateUsers(users => { const existing = users.find(candidate => candidate.usernameKey === email.toLowerCase() && candidate.provider); if (existing) existing.active = false; });
+    await appendAudit(user, "subscriber.revoke", email);
+    return json({ ok: true });
+  }
+  let access;
+  try { access = await authorizeSubscriber(email, user.username, payload?.expiresAt); } catch (error) { throw badRequest(error instanceof Error ? error.message : "Access could not be authorized."); }
+  await appendAudit(user, "subscriber.authorize", email);
+  return json({ access }, 201);
 }
 
 function logout(request: Request): Response {
@@ -825,9 +848,9 @@ async function getSaveLocations(user: StoredUser): Promise<Response> {
 
 async function setSaveLocation(request: Request, user: StoredUser): Promise<Response> {
   const payload = await request.json().catch(() => null) as { kind?: string; path?: string } | null;
-  const kind = payload?.kind === "rbd" || payload?.kind === "fta" || payload?.kind === "weibull" || payload?.kind === "mil217f" || payload?.kind === "fmeca" || payload?.kind === "lccpm" || payload?.kind === "lcccm" || payload?.kind === "spares" ? payload.kind : null;
+  const kind = payload?.kind === "data" || payload?.kind === "rbd" || payload?.kind === "fta" || payload?.kind === "weibull" || payload?.kind === "mil217f" || payload?.kind === "fmeca" || payload?.kind === "lccpm" || payload?.kind === "lcccm" || payload?.kind === "spares" ? payload.kind : null;
   if (!kind) throw badRequest("Choose a supported document type.");
-  const extension = ({ rbd: ".rbd", fta: ".fta", weibull: ".wbl", mil217f: ".217f", fmeca: ".fmeca", lccpm: ".lccpm", lcccm: ".lcccm", spares: ".spares" } as const)[kind];
+  const extension = ({ data: ".dreg", rbd: ".rbd", fta: ".fta", weibull: ".wbl", mil217f: ".217f", fmeca: ".fmeca", lccpm: ".lccpm", lcccm: ".lcccm", spares: ".spares" } as const)[kind];
   const path = normalisePath(payload?.path).path;
   if (extensionOf(path).toLocaleLowerCase() !== extension) {
     throw badRequest(`Only ${extension} documents can be remembered for this module.`);
@@ -914,7 +937,7 @@ async function createUser(request: Request, actor: StoredUser): Promise<Response
     throw badRequest("Password must contain at least one uppercase letter, one lowercase letter, and one number.");
   }
 
-  const role = payload?.role === "admin" ? "admin" : "user";
+  const role = "user" as const;
   const usernameKey = username.toLocaleLowerCase();
   const credentials = await createPassword(password);
 
@@ -957,8 +980,7 @@ async function deleteUser(accountId: string, actor: StoredUser): Promise<Respons
     const user = users[index];
     if (user.accountId === actor.accountId) throw badRequest("You cannot remove the account you are signed in with.");
     if (user.usernameKey === "siva905") throw badRequest("The built-in administrator cannot be removed.");
-    if (user.usernameKey === "test") throw badRequest("The test account cannot be removed.");
-    if (user.usernameKey === "user") throw badRequest("The standard user account cannot be removed.");
+    if (user.usernameKey === "test") throw badRequest("The temporary test login is currently retained.");
     users.splice(index, 1);
     return user;
   });
@@ -969,6 +991,43 @@ async function deleteUser(accountId: string, actor: StoredUser): Promise<Respons
   await removeRecord(rowKey("audit", removed.accountId)).catch(() => undefined);
   await appendAudit(actor, "admin.user.delete", removed.username);
   return json({ ok: true });
+}
+
+type ContactEnquiry = { id: string; name: string; organisation: string; email: string; query: string; createdAt: string; status: "new" };
+const contactAttempts = new Map<string, number>();
+const disposableDomains = new Set(["mailinator.com", "guerrillamail.com", "10minutemail.com", "tempmail.com"]);
+
+async function submitContact(request: Request): Promise<Response> {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const lastAttempt = contactAttempts.get(forwarded) ?? 0;
+  if (Date.now() - lastAttempt < 30_000) throw new ApiError(429, "Please wait before sending another enquiry.");
+  const payload = await request.json().catch(() => null) as Record<string, unknown> | null;
+  const name = String(payload?.name ?? "").trim().slice(0, 80);
+  const organisation = String(payload?.organisation ?? "").trim().slice(0, 120);
+  const email = String(payload?.email ?? "").trim().toLowerCase().slice(0, 254);
+  const query = String(payload?.query ?? "").trim().slice(0, 3000);
+  if (name.length < 2) throw badRequest("Please enter your name.");
+  if (query.length < 10) throw badRequest("Please provide a little more detail about your enquiry.");
+  const match = email.match(/^[^\s@]+@([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)$/i);
+  if (!match || disposableDomains.has(match[1])) throw badRequest("Please use a valid business or personal email address.");
+  try {
+    const lookup = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(match[1])}&type=MX`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(4000) });
+    const dns = await lookup.json() as { Status?: number; Answer?: unknown[] };
+    if (!lookup.ok || dns.Status !== 0 || !dns.Answer?.length) throw new Error("no mail exchange");
+  } catch {
+    throw badRequest("That email domain does not appear able to receive mail. Please check the address.");
+  }
+  contactAttempts.set(forwarded, Date.now());
+  const enquiry: ContactEnquiry = { id: randomBytes(12).toString("hex"), name, organisation, email, query, createdAt: nowIso(), status: "new" };
+  const enquiries = await readRecord<ContactEnquiry[]>("contact-enquiries") ?? [];
+  await writeRecord("contact-enquiries", [enquiry, ...enquiries].slice(0, 500));
+
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const recipient = process.env.RAMSPORT_CONTACT_RECIPIENT?.trim();
+  if (apiKey && recipient) {
+    await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" }, body: JSON.stringify({ from: process.env.RAMSPORT_CONTACT_SENDER || "RAMSport <onboarding@resend.dev>", to: [recipient], reply_to: email, subject: `RAMSport enquiry from ${name}`, text: `Name: ${name}\nOrganisation: ${organisation || "Not provided"}\nEmail: ${email}\n\n${query}` }) }).catch(() => undefined);
+  }
+  return json({ ok: true }, 201);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -988,11 +1047,18 @@ export async function handleApi(request: Request, segments: string[]): Promise<R
     // the signed cookie once here, then uses this server-owned identity for
     // resource ownership and role checks below.
     if (path === "/api/auth/login" && method === "POST") return await login(request);
+    if (path === "/api/contact" && method === "POST") return await submitContact(request);
+    if (path === "/api/auth/providers" && method === "GET") return json({ google: oauthConfigured("google"), microsoft: oauthConfigured("microsoft") });
     if (path === "/api/auth/google" && method === "GET") return await startCloudLogin(request, "google");
     if (path === "/api/auth/microsoft" && method === "GET") return await startCloudLogin(request, "microsoft");
     if (path === "/api/auth/google/callback" && method === "GET") return await finishCloudLogin(request, "google");
     if (path === "/api/auth/microsoft/callback" && method === "GET") return await finishCloudLogin(request, "microsoft");
-    const administratorPath = path === "/api/admin/users" || path.startsWith("/api/admin/users/");
+    // Health is intentionally public so a platform probe can verify the live
+    // process before any user has signed in. It contains no account data.
+    if (path === "/api/health" && method === "GET") {
+      return json({ ok: true, storage: usingPostgres() ? "postgresql" : "filesystem", time: nowIso() });
+    }
+    const administratorPath = path.startsWith("/api/admin/");
     const user = administratorPath ? await requireUser(request, true) : await requireUser(request);
 
     if (path === "/api/auth/logout" && method === "POST") return logout(request);
@@ -1032,6 +1098,17 @@ export async function handleApi(request: Request, segments: string[]): Promise<R
       if (user.role !== "admin") throw new ApiError(403, "Administrator access required.");
       return await sendInvitation(request, user);
     }
+    if (path === "/api/admin/subscribers" && method === "GET") {
+      if (user.role !== "admin") throw new ApiError(403, "Administrator access required.");
+      return json({ subscribers: await listSubscribers() });
+    }
+    if (path === "/api/admin/enquiries" && method === "GET") {
+      return json({ enquiries: await readRecord<ContactEnquiry[]>("contact-enquiries") ?? [] });
+    }
+    if (path === "/api/admin/subscribers" && (method === "POST" || method === "DELETE")) {
+      if (user.role !== "admin") throw new ApiError(403, "Administrator access required.");
+      return await manageSubscriber(request, user);
+    }
     if (path.startsWith("/api/admin/users/") && method === "DELETE") {
       let accountId: string;
       try {
@@ -1040,10 +1117,6 @@ export async function handleApi(request: Request, segments: string[]): Promise<R
         throw badRequest("That account id is not valid.");
       }
       return await deleteUser(accountId, user);
-    }
-
-    if (path === "/api/health" && method === "GET") {
-      return json({ ok: true, storage: process.env.MONGODB_URI ? "mongodb" : "filesystem", time: nowIso() });
     }
 
     return json({ error: "Not found." }, 404);

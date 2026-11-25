@@ -46,6 +46,11 @@ const allSource = sourceFiles("src");
 assert.equal(allSource.length > 40, true, "The source scan must cover the whole application");
 for (const file of allSource) {
   const text = read(file);
+  if (file === "src/services/auth/session.ts") {
+    assert.doesNotMatch(text, /localStorage|indexedDB\.open/, "The tab gate must not persist account data");
+    assert.match(text, /sessionStorage\.(get|set|remove)Item\(TAB_SESSION_KEY/, "The login gate must remain scoped to the current tab");
+    continue;
+  }
   assert.doesNotMatch(
     text,
     /window\.localStorage|window\.sessionStorage|localStorage\.(get|set|remove)Item|sessionStorage\.(get|set|remove)Item|indexedDB\.open/,
@@ -77,15 +82,16 @@ assert.doesNotMatch(
 
 // --- Server persistence -----------------------------------------------------
 
-assert.match(store, /MONGODB_URI/, "The store must use MongoDB when MONGODB_URI is configured");
-assert.match(store, /import\("mongodb"\)/, "The MongoDB driver must be loaded lazily on the server");
+assert.match(store, /DATABASE_URL|POSTGRES_URL/, "The store must use PostgreSQL when DATABASE_URL is configured");
+assert.match(store, /import\("pg"\)/, "The PostgreSQL driver must be loaded lazily on the server");
 assert.match(store, /RAMSPORT_DATA_DIR/, "The filesystem fallback must be configurable");
 assert.match(store, /export async function mutateRecord/, "Writes must go through optimistic concurrency");
 assert.match(store, /version/, "Records must carry a version for optimistic concurrency");
 assert.match(store, /rename\(/, "Filesystem writes must be atomic renames");
 assert.match(store, /getSessionSecret/, "The session secret must be persisted server-side");
-assert.match(nextConfig, /serverExternalPackages:\s*\["mongodb"\]/, "The MongoDB driver must stay out of the bundler");
-assert.match(packageJson, /"mongodb":/, "The MongoDB driver must be a dependency");
+assert.match(nextConfig, /serverExternalPackages:\s*\["pg"\]/, "The PostgreSQL driver must stay out of the bundler");
+assert.match(packageJson, /"pg":/, "The PostgreSQL driver must be a dependency");
+assert.doesNotMatch(packageJson, /"mongodb":/, "MongoDB must not remain a runtime dependency");
 assert.doesNotMatch(packageJson, /dotnet|backend\/RAMSport\.Api/, "The build must not depend on the retired C# API");
 assert.doesNotMatch(nextConfig, /RAMSPORT_API_URL|destination:.*\/api\/:path\*/, "Next.js must not proxy /api/* to a backend");
 assert.match(routeHandler, /runtime = "nodejs"/, "API routes must run in the Node.js runtime");
@@ -136,7 +142,7 @@ for (const endpoint of [
 }
 assert.match(api, /set-cookie": sessionCookie\(token, request\)/, "Sign-in must set the signed session cookie");
 assert.match(api, /set-cookie": clearSessionCookie\(request\)/, "Sign-out must clear the session cookie");
-assert.match(api, /storage: process\.env\.MONGODB_URI \? "mongodb" : "filesystem"/, "The health endpoint must report the active store");
+assert.match(api, /storage: usingPostgres\(\) \? "postgresql" : "filesystem"/, "The health endpoint must report the active store");
 assert.match(api, /\.wbl/, "The API must accept Weibull documents");
 assert.match(api, /\.217f/, "The API must accept MIL-217F documents");
 assert.match(api, /\.fmeca/, "The API must accept FMECA documents");
@@ -157,24 +163,25 @@ assert.match(usersServer, /username: "test"/, "The test account must remain avai
 assert.match(usersServer, /username: "user"/, "The standard user account must exist");
 assert.match(usersServer, /HmtnVvMDMZFyTEVeXctOwA4v4Ot\/y4\/38rql0doYUrg=/, "The user account must keep the verified password hash");
 assert.match(usersServer, /updateUsers/, "The user directory must be updated atomically");
-assert.match(api, /The standard user account cannot be removed/, "Built-in accounts must be protected from deletion");
+assert.match(api, /The built-in administrator cannot be removed/, "The sole administrator must remain protected from deletion");
+assert.doesNotMatch(api, /The standard user account cannot be removed/, "Administrators must be able to remove ordinary standard users");
+assert.match(api, /temporary test login is currently retained/, "The temporary evaluation login must remain available");
 assert.match(cryptoServer, /310_000/, "Password verification must keep the PBKDF2 iteration count");
 assert.match(cryptoServer, /sha256/, "Password verification must keep PBKDF2-SHA-256");
 assert.match(usersClient, /isBuiltInAccount/, "The client must know which accounts cannot be removed");
 
 // --- Server-backed UI copy --------------------------------------------------
 
-assert.match(loginScreen, /NEXT_PUBLIC_SHOW_TEST_ACCESS/, "The evaluation hint must be switchable for production");
-assert.match(loginScreen, /Test access/, "The sign-in screen must label the evaluation account");
-assert.match(loginScreen, /TEST_USERNAME = "test"/, "The evaluation hint must name the test account");
-assert.match(loginScreen, /useTestCredentials/, "The evaluation hint must offer one-click credential fill");
+assert.match(loginScreen, /Subscriber access|Continue with Google/, "The login layout must retain the subscriber cloud-access panel");
+assert.match(loginScreen, /Continue with Google/, "The login screen must offer Google subscriber sign-in");
+assert.match(loginScreen, /Continue with Microsoft/, "The login screen must offer Microsoft subscriber sign-in");
 assert.doesNotMatch(adminPage, /next\/headers|backendUrl/, "The admin page must be guarded in the browser, not by a server layout");
 assert.doesNotMatch(adminPage, /browser workspace|in the browser/, "Admin copy must describe server storage");
-assert.match(adminPage, /server workspace/, "Admin copy must describe server storage");
-assert.match(fileManager, /Server workspace/, "Storage copy must describe the server workspace");
-assert.match(fileManager, /stored on the server/, "Storage copy must describe server storage");
+assert.match(adminPage, /project files/, "Admin copy must use user-facing project-file language");
+assert.match(fileManager, /Project files/, "The Files module must use concise project-file language");
+assert.doesNotMatch(fileManager, /Server workspace|stored on the server/, "The Files module must not expose technical storage wording");
 assert.doesNotMatch(fileManager, /in this browser|browser storage|Local workspace|local workspace/, "Storage copy must not mention browser storage");
-assert.match(profilePage, /stored on the server/, "Profile copy must describe server storage");
+assert.match(profilePage, /stored on the server/, "Profile copy must describe the current storage implementation");
 assert.doesNotMatch(profilePage, /stored only in this browser/, "Profile copy must not mention browser storage");
 
 // --- Avatars ----------------------------------------------------------------
@@ -237,7 +244,7 @@ assert.match(mil217fWorkbench, /await readMil217f\(\)/, "The prediction workbenc
 
 assert.match(fmecaEngine, /MIL-STD-1629A/, "The FMECA engine must implement MIL-STD-1629A");
 assert.match(fmecaEngine, /export function analyzeFmeca/, "The FMECA engine must expose a single analysis entry point");
-assert.match(fmecaEngine, /Cm = ? ? ? ? ?p ? t/, "The FMECA engine must implement the mode criticality formula");
+assert.match(fmecaEngine, /Cm = beta \* alpha \* lambdaP \* t/, "The FMECA engine must implement the mode criticality formula");
 assert.match(fmecaWorkbench, /analyzeFmeca/, "The FMECA workbench must run the shared engine");
 assert.match(fmecaWorkbench, /SaveDialog/, "The FMECA workbench must save through the shared document dialog");
 assert.match(fmecaWorkbench, /"fmea"/, "The FMECA workbench must offer the FMEA view");
@@ -373,9 +380,11 @@ assert.match(api, /spares: "\.spares"/, "The save-location record must remember 
 assert.match(api, /lcc-pm-iec60300-3-3-v1/, "New LCC-PM files must start from the LCC-PM document shape");
 assert.match(api, /lcc-cm-iec60300-3-3-v1/, "New LCC-CM files must start from the LCC-CM document shape");
 assert.match(api, /spares-en50126-3-v1/, "New spares files must start from the spares document shape");
-assert.match(appShell, /href: "\/lcc-pm"/, "The sidebar must link to the LCC-PM module");
-assert.match(appShell, /href: "\/lcc-cm"/, "The sidebar must link to the LCC-CM module");
+assert.match(appShell, /href: "\/lcc", label: "LCC"/, "The sidebar must present one unified LCC module");
 assert.match(appShell, /href: "\/spare-parts"/, "The sidebar must link to the spares module");
+assert.match(appShell, /href: "\/rcil", label: "RCIL"/, "The sidebar must link to the RCIL development page");
+assert.match(appShell, /href: "\/scil", label: "SCIL"/, "The sidebar must link to the SCIL development page");
+assert.doesNotMatch(appShell, /Variable Analysis/, "Variable Analysis must not appear in the application navigation");
 
 // --- LCC / spares visual system ---------------------------------------------
 

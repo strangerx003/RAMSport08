@@ -38,7 +38,7 @@ function nodeSize(node: DiagramNode) {
 
 function clip(text: string, max: number) {
   const value = text ?? "";
-  return value.length > max ? `${value.slice(0, max - 1)}?` : value;
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
 /** Connectors use the same geometry as the editors, without any editing. */
@@ -57,9 +57,9 @@ function edgePath(edge: DiagramEdge, nodes: DiagramNode[], kind: DiagramPreviewP
 
 function metricLine(node: DiagramNode) {
   const parts: string[] = [];
-  if (node.failureRate) parts.push(`? ${node.failureRate.toExponential(2)} /h`);
+  if (node.failureRate) parts.push(`λ: ${node.failureRate.toExponential(2)} /h`);
   if (node.mission) parts.push(`Mission ${node.mission} h`);
-  return parts.join("  ?  ");
+  return parts.join(" — ");
 }
 
 /**

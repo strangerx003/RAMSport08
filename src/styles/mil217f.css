@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MIL-HDBK-217F ? electronic-component RAM prediction workbench
+   MIL-HDBK-217F — electronic-component RAM prediction workbench
    Matches the RBD / FTA / Weibull workbench shell.
    ========================================================================== */
 
@@ -7,13 +7,14 @@
   height:calc(100vh - 176px);
   min-height:620px;
   display:grid;
-  grid-template-rows:44px 26px minmax(0,1fr);
+  grid-template-rows:44px minmax(0,1fr);
   border:1px solid #bdcad7;
   border-radius:7px;
   background:#fff;
   overflow:hidden;
   box-shadow:0 5px 18px rgba(18,42,66,.07);
 }
+.mil217f-workbench:has(.mil217f-statusbar){grid-template-rows:44px 26px minmax(0,1fr)}
 
 /* ---------------------------------------------------------------- toolbar */
 .mil217f-toolbar{
@@ -350,3 +351,16 @@
   .mil217f-layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   .mil217f-parts-panel{max-height:300px}
 }
+/* Theme parity: keep the handbook workspace legible without light islands. */
+html[data-theme="dark"] .mil217f-workbench,html[data-theme="dark"] .mil217f-main{background:var(--ds-canvas);color:var(--ds-ink)}
+html[data-theme="dark"] .mil217f-toolbar,html[data-theme="dark"] .mil217f-panel-head,html[data-theme="dark"] .mil217f-input-footer{background:var(--ds-surface-muted);border-color:var(--ds-line)}
+html[data-theme="dark"] .mil217f-parts-panel,html[data-theme="dark"] .mil217f-table-scroll,html[data-theme="dark"] .mil217f-card,html[data-theme="dark"] .mil217f-result-card,html[data-theme="dark"] .mil217f-method-note{background:var(--ds-surface);border-color:var(--ds-line)}
+html[data-theme="dark"] .mil217f-result-card.primary{background:var(--ds-accent-soft);border-color:var(--ds-accent-line)}
+html[data-theme="dark"] .mil217f-method-group,html[data-theme="dark"] .mil217f-button,html[data-theme="dark"] .mil217f-head-actions button,html[data-theme="dark"] .mil217f-inline-field input,html[data-theme="dark"] .mil217f-inline-field select,html[data-theme="dark"] .mil217f-parts-table input,html[data-theme="dark"] .mil217f-parts-table select,html[data-theme="dark"] .mil217f-factor input,html[data-theme="dark"] .mil217f-factor select{background:var(--ds-surface-muted);border-color:var(--ds-line-strong);color:var(--ds-ink)}
+html[data-theme="dark"] .mil217f-parts-table th,html[data-theme="dark"] .mil217f-mini-table th{background:var(--ds-surface-muted);border-color:var(--ds-line);color:var(--ds-muted)}
+html[data-theme="dark"] .mil217f-parts-table td,html[data-theme="dark"] .mil217f-mini-table td{border-color:var(--ds-line);color:var(--ds-ink-soft)}
+html[data-theme="dark"] .mil217f-parts-table tbody tr:hover,html[data-theme="dark"] .mil217f-parts-table tr.selected{background:var(--ds-accent-soft)}
+html[data-theme="dark"] .mil217f-panel-head strong,html[data-theme="dark"] .mil217f-result-card strong,html[data-theme="dark"] .mil217f-card h3,html[data-theme="dark"] .mil217f-method-note summary{color:var(--ds-ink)}
+html[data-theme="dark"] .mil217f-panel-head span,html[data-theme="dark"] .mil217f-result-card span,html[data-theme="dark"] .mil217f-result-card small,html[data-theme="dark"] .mil217f-note,html[data-theme="dark"] .mil217f-method-note p,html[data-theme="dark"] .mil217f-input-footer p{color:var(--ds-muted)}
+.mil217f-statusbar.notice-only{background:var(--ds-surface-sunken);border-color:var(--ds-line)}
+html[data-theme="dark"] .mil217f-statusbar.notice-only{background:var(--ds-surface-muted);border-color:var(--ds-line)}

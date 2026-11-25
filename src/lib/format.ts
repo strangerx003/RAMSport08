@@ -6,9 +6,9 @@ export function formatBytes(bytes = 0) {
 }
 
 export function formatModified(value?: string | null) {
-  if (!value) return "?";
+  if (!value) return "—";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "?";
+  if (Number.isNaN(date.getTime())) return "—";
   const now = Date.now();
   const elapsed = now - date.getTime();
   if (elapsed >= 0 && elapsed < 60_000) return "Just now";

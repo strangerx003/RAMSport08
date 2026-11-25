@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ChevronRight, File, FileChartLine, FileCode, FileJson, FileSpreadsheet, FileText, Folder, FolderOpen, Microchip } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatBytes, formatModified } from "@/lib/format";
+import { formatModified } from "@/lib/format";
 import { DOCUMENT_KINDS, type DocumentKind } from "@/lib/document-kinds";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { isFolderEntry, parentPath, TYPE_SHORT_LABELS, type FileEntry } from "./file-types";
@@ -44,14 +44,6 @@ function entryIcon(entry: FileEntry) {
   if (entry.type === "mil217f") return <Microchip aria-hidden="true"/>;
   if (entry.type === "fmeca") return <FileSpreadsheet aria-hidden="true"/>;
   return <File aria-hidden="true"/>;
-}
-
-function detailCell(entry: FileEntry) {
-  if (isFolderEntry(entry)) {
-    const count = entry.children?.length ?? 0;
-    return `${count} item${count === 1 ? "" : "s"}`;
-  }
-  return formatBytes(entry.size);
 }
 
 export default function FileBrowser({
@@ -261,7 +253,6 @@ export default function FileBrowser({
         </span>
         <span className="fb-cell fb-type"><span className="fb-type-pill">{TYPE_SHORT_LABELS[entry.type]}</span></span>
         <span className="fb-cell fb-modified">{formatModified(entry.modified)}</span>
-        <span className="fb-cell fb-size">{detailCell(entry)}</span>
       </div>;
     }
 
@@ -304,7 +295,6 @@ export default function FileBrowser({
           </span>
           <span className="fb-cell fb-type"><span className="fb-type-pill">{TYPE_SHORT_LABELS[entry.type]}</span></span>
           <span className="fb-cell fb-modified">{formatModified(entry.modified)}</span>
-          <span className="fb-cell fb-size">{detailCell(entry)}</span>
         </button>
       </ContextMenuTrigger>
       {renderMenu(entry, folder)}

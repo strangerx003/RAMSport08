@@ -66,7 +66,7 @@ function ResizableWeibullHeader({ children, index, width, defaultWidth, onResize
 const METHOD_LABELS: Record<WeibullMethod, string> = {
   mrr: "Median-rank regression",
   mle: "Maximum likelihood",
-  weibayes: "WeiBayes (known ?)",
+  weibayes: "WeiBayes (known β)",
 };
 
 function defaultDocument(): WeibullDocument {
@@ -87,7 +87,7 @@ function parseMissionTimes(input: string) {
 }
 
 function formatValue(value: number, digits = 4) {
-  if (!Number.isFinite(value)) return "?";
+  if (!Number.isFinite(value)) return "—";
   if (value === 0) return "0";
   const magnitude = Math.abs(value);
   if (magnitude >= 1e6 || magnitude < 1e-3) return value.toExponential(3);
@@ -99,7 +99,7 @@ function formatInterval(interval: [number, number] | null, confidence: number, o
   const low = formatValue(interval[0]);
   const high = formatValue(interval[1]);
   if (oneSided) return `one-sided lower bound ${low}`;
-  return `approx. ${(confidence * 100).toFixed(1)}% CI ${low} ? ${high}`;
+  return `approx. ${(confidence * 100).toFixed(1)}% CI ${low} — ${high}`;
 }
 
 function suspendedTimesOf(points: WeibullDataPoint[]) {
@@ -195,17 +195,17 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
     if (!analysis.ok) { onReportChange?.([]); return; }
     const b10 = analysis.bLives.find(entry => entry.label === "B10")?.value ?? Number.NaN;
     const rows: ExportRow[] = [
-      { parameter: "Shape parameter ?", value: analysis.beta.toFixed(4), detail: formatInterval(analysis.betaCi, record.options.confidence) },
-      { parameter: "Scale parameter ?", value: formatValue(analysis.eta), detail: formatInterval(analysis.etaCi, record.options.confidence, analysis.method === "weibayes") },
-      ...(analysis.t0 > 0 ? [{ parameter: "Location parameter t?", value: formatValue(analysis.t0), detail: "Three-parameter Weibull failure-free life" }] : []),
-      { parameter: "Mean time to failure", value: formatValue(analysis.mttf), detail: "Eq. 19: MTTF = t? + ???(1 + 1/?)" },
-      { parameter: "B10 life", value: formatValue(b10), detail: "Eq. 20: t(F) = t? + ??[?ln(1 ? F)]^(1/?)" },
-      { parameter: "Plot fit r?", value: analysis.r2.toFixed(4), detail: `${METHOD_LABELS[analysis.method]} ? n = ${analysis.n}, r = ${analysis.r}, suspended = ${analysis.suspended}` },
+      { parameter: "Shape parameter β", value: analysis.beta.toFixed(4), detail: formatInterval(analysis.betaCi, record.options.confidence) },
+      { parameter: "Scale parameter η", value: formatValue(analysis.eta), detail: formatInterval(analysis.etaCi, record.options.confidence, analysis.method === "weibayes") },
+      ...(analysis.t0 > 0 ? [{ parameter: "Location parameter t₀", value: formatValue(analysis.t0), detail: "Three-parameter Weibull failure-free life" }] : []),
+      { parameter: "Mean time to failure", value: formatValue(analysis.mttf), detail: "Eq. 19: MTTF = t₀ + η × Γ(1 + 1/β)" },
+      { parameter: "B10 life", value: formatValue(b10), detail: "Eq. 20: t(F) = t₀ + η × [−ln(1 − F)]^(1/β)" },
+      { parameter: "Plot fit r²", value: analysis.r2.toFixed(4), detail: `${METHOD_LABELS[analysis.method]} — n = ${analysis.n}, r = ${analysis.r}, suspended = ${analysis.suspended}` },
       ...analysis.bLives.map(entry => ({ parameter: `${entry.label} life`, value: formatValue(entry.value), detail: `F = ${(entry.p * 100).toFixed(1)}%` })),
       ...analysis.reliability.map(point => ({
         parameter: `R(t) at t = ${formatValue(point.time)}`,
         value: `${(point.reliability * 100).toFixed(4)}%`,
-        detail: `h(t) = ${point.hazard.toExponential(3)} ? H(t) = ${point.cumulativeHazard.toFixed(4)}`,
+        detail: `h(t) = ${point.hazard.toExponential(3)} — H(t) = ${point.cumulativeHazard.toFixed(4)}`,
       })),
     ];
     onReportChange?.(rows);
@@ -270,7 +270,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
   }
   function loadMaterialExample() {
     updateMaterial({ lrus: weibullMaterialExample(), horizonYears: 10 });
-    setNotice("Loaded the indoor railway LRU table with the published material ? and ? values.");
+    setNotice("Loaded the indoor railway LRU table with the published material — and β values.");
   }
 
   function loadExample(kind: "annexB" | "annexE" | "weibayes") {
@@ -289,8 +289,9 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
   async function saveNow() {
     if (!saveTarget) { setSaveOpen(true); return; }
     setSaving(true);
-    await saveDocument(saveTarget, snapshot(), true);
+    const saved = await saveDocument(saveTarget, snapshot(), true);
     setSaving(false);
+    if (!saved) { setNotice("Save failed. Your latest changes remain open; check the connection and try again."); return; }
     setNotice(`Saved to ${saveTarget}.`);
   }
 
@@ -350,39 +351,35 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
         </label>
 
         {record.options.method === "weibayes" && (
-          <label className="weibull-inline-field">Assumed ?
+          <label className="weibull-inline-field">Assumed β
             <input type="number" min="0.01" step="0.01" value={record.options.assumedBeta} onChange={event => updateOptions({ assumedBeta: Math.max(0.01, Number(event.target.value) || 0.01) })}/>
           </label>
         )}
 
         <label className="weibull-check">
           <input type="checkbox" checked={record.options.threeParameter} onChange={event => updateOptions({ threeParameter: event.target.checked })}/>
-          <span>3-parameter (t?)</span>
+          <span>3-parameter (t₀)</span>
         </label>
         </>}
 
         <span className="weibull-toolbar-spacer"/>
 
         <button type="button" className="weibull-button" onClick={() => void saveNow()} disabled={saving}>
-          <Icons.save/><span>{saving ? "Saving?" : "Save"}</span>
+          <Icons.save/><span>{saving ? "Saving…" : "Save"}</span>
         </button>
         <button type="button" className="weibull-button primary" onClick={() => setSaveOpen(true)}>
           <Icons.download/><span>Save as</span>
         </button>
       </header>
 
-      <div className="weibull-statusbar">
-        {view === "material" ? <span>{material.lrus.length} LRUs ? quoted at t = {material.horizonYears} yr ? replace-at is the planned maintenance age</span> : <span>{analysis.ok ? `${analysis.n} items ? ${analysis.r} failure${analysis.r === 1 ? "" : "s"} ? ${analysis.suspended} suspended` : "Waiting for valid life data"}</span>}
-        <span>{saving ? "Saving?" : saveTarget ? `Saved to ${saveName}` : "Not saved to a project file"}</span>
-        {notice && <button type="button" className="weibull-notice" onClick={() => setNotice("")}>{notice} ?</button>}
-      </div>
+      {notice && <div className="weibull-statusbar notice-only"><button type="button" className="weibull-notice" onClick={() => setNotice("")}>{notice}</button></div>}
 
       {view === "material" && <ModuleKpis
         ariaLabel="Material life headline figures"
         metrics={[
           { symbol: "N", name: "LRUs analysed", value: String(material.lrus.length), primary: true },
-          { symbol: "?FPMH", name: "Total failure rate", value: totalFpmh.toFixed(3) },
-          { symbol: "MTBF", name: "Shortest MTBF", value: formatValue(minMtbf, 2), unit: "yr" },
+          { symbol: "λ FPMH", name: "Total failure rate", value: totalFpmh.toFixed(3) },
+          { symbol: "MTTF", name: "Shortest mean life", value: formatValue(minMtbf, 2), unit: "yr" },
           { symbol: "R", name: "Mean reliability", value: `${meanReliability.toFixed(2)}%`, primary: true },
         ]}
       />}
@@ -391,7 +388,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
         <div className="weibull-material-view">
           <section className="weibull-material-sheet">
             <header className="weibull-material-head">
-              <div><strong>All LRUs ? Weibull expected life</strong><span>Based on material expected life ? indoor railway application</span></div>
+              <div><strong>All LRUs — Weibull expected life</strong><span>Based on material expected life — indoor railway application</span></div>
               <span className="weibull-material-horizon">FPMH and R(t) at t = {material.horizonYears} years</span>
             </header>
             <div className="weibull-material-scroll">
@@ -401,7 +398,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
                 </colgroup>
                 <thead>
                   <tr>
-                    {["Sr.", "Component (LRU)", "Material type", "? (yr)", "?", `FPMH @ ${material.horizonYears} yr`, `R(t) % @ ${material.horizonYears} yr`, "MTBF (yr)", "Replace at (yr)", ""].map((label, index) => <ResizableWeibullHeader
+                    {["Sr.", "Component (LRU)", "Material type", "η (yr)", "β", `FPMH @ ${material.horizonYears} yr`, `R(t) % @ ${material.horizonYears} yr`, "MTTF (yr)", "Replacement age (yr)", ""].map((label, index) => <ResizableWeibullHeader
                       key={`material-heading-${index}`}
                       index={index}
                       width={materialColumnWidths[index]}
@@ -428,8 +425,8 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
                       <td className="weibull-material-calc">{life.reliability.toFixed(4)}</td>
                       <td className="weibull-material-calc">{life.mtbfYears.toFixed(4)}</td>
                       <td className="weibull-material-policy">
-                        <input type="number" min="0.1" step="0.1" value={lru.replaceAt} onChange={event => updateLru(lru.id, { replaceAt: Math.max(0.1, Number(event.target.value) || 0.1) })} title={Number.isFinite(life.reliabilityAtReplace) ? `Survival at replacement: ${life.reliabilityAtReplace.toFixed(1)}%` : "Planned replacement age"} aria-label={`Replace at for row ${index + 1}`}/>
-                        <small>{Number.isFinite(life.reliabilityAtReplace) ? `~${life.reliabilityAtReplace.toFixed(0)}% R` : ""}</small>
+                        <input type="number" min="0.1" step="0.1" value={lru.replaceAt} onChange={event => updateLru(lru.id, { replaceAt: Math.max(0.1, Number(event.target.value) || 0.1) })} title="Planned age for scheduled replacement. The reliability shown below is the expected probability of survival at that age." aria-label={`Planned replacement age for row ${index + 1}`}/>
+                        <small>{Number.isFinite(life.reliabilityAtReplace) ? `Reliability at replacement: ${life.reliabilityAtReplace.toFixed(0)}%` : ""}</small>
                       </td>
                       <td><button type="button" className="weibull-row-delete" onClick={() => removeLru(lru.id)} aria-label={`Remove row ${index + 1}`}><Icons.trash/></button></td>
                     </tr>
@@ -441,23 +438,23 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
           </section>
 
           <section className="weibull-formula-reference">
-            <div className="weibull-material-sheet-head"><span>?</span><strong>Weibull analysis ? key formulas</strong></div>
+            <div className="weibull-material-sheet-head"><span>•</span><strong>Weibull analysis — key formulas</strong></div>
             <div className="weibull-formula-grid">
-              <div><b>Failure rate ?(t)</b><code>?(t) = (? ? ?) ? (t ? ?)<sup>??1</sup></code><p>Failures per year at time t</p></div>
-              <div><b>Reliability R(t)</b><code>R(t) = e<sup>?[(t/?)^?]</sup></code><p>Probability of surviving till time t</p></div>
-              <div><b>FPMH conversion</b><code>FPMH = ?(t) ? 8760 ? 10,000,000</code><p>Convert yearly rate to failures per million hours</p></div>
-              <div><b>MTBF</b><code>MTBF = 1 ? ?(t) &nbsp;[in years]</code><p>Mean time between failures</p></div>
-              <div className="wide"><b>Where ? (Beta) ? shape parameter</b><p>? &gt; 1 wear-out/aging (your components) ? ? &lt; 1 early failure (infant mortality) ? ? = 1 exponential (constant failure rate) ? ? ? 2 mild aging ? ? ? 3?4 strong wear-out (rapid aging effect).</p></div>
-              <div className="wide"><b>Where ? (Eta) ? scale parameter</b><p>Characteristic life: the expected/design life of the component in years. At t = ?, R(t) = e<sup>?1</sup> ? 36.8%.</p></div>
+              <div><b>Failure rate λ(t)</b><code>λ(t) = <span className="formula-fraction"><span>β</span><span>η</span></span> × (t / η)<sup>β−1</sup></code><p>Failures per year at time t</p></div>
+              <div><b>Reliability R(t)</b><code>R(t) = e<sup>−(t / η)^β</sup></code><p>Probability of surviving to time t</p></div>
+              <div><b>FPMH conversion</b><code>FPMH = h(t) / 8760 × 1,000,000</code><p>Convert instantaneous yearly hazard to failures per million hours</p></div>
+              <div><b>MTTF</b><code>MTTF = η × Γ(1 + 1/β) &nbsp;[years]</code><p>Mean time to failure of the Weibull distribution</p></div>
+              <div className="wide"><b>Where β (Beta) — shape parameter</b><p>β &gt; 1 indicates wear-out, β &lt; 1 indicates early failures, and β = 1 is exponential with a constant failure rate.</p></div>
+              <div className="wide"><b>Where η (Eta) — scale parameter</b><p>Characteristic life in years. At t = η, R(t) = e<sup>−1</sup> ≈ 36.8%.</p></div>
             </div>
           </section>
 
           <section className="weibull-material-sheet">
-            <div className="weibull-material-sheet-head"><span>?</span><strong>Beta (?) values used</strong></div>
+            <div className="weibull-material-sheet-head"><span>•</span><strong>Beta (β) values used</strong></div>
             <div className="weibull-material-scroll">
               <table className="weibull-material-table weibull-library-table">
                 <colgroup><col style={{ width: 40 }}/><col/><col style={{ width: 74 }}/><col style={{ width: 140 }}/><col style={{ width: 108 }}/><col style={{ width: 100 }}/><col/></colgroup>
-                <thead><tr><th>Sr.</th><th>Material / component type</th><th>? value</th><th>Failure mode</th><th>Life range</th><th>? used (years)</th><th>Reason</th></tr></thead>
+                <thead><tr><th>Sr.</th><th>Material / component type</th><th>β value</th><th>Failure mode</th><th>Life range</th><th>η used (years)</th><th>Reason</th></tr></thead>
                 <tbody>
                   {WEIBULL_MATERIAL_LIBRARY.map((entry, index) => (
                     <tr key={entry.key}>
@@ -479,7 +476,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
       <div className="weibull-layout">
         <aside className="weibull-input-panel">
           <div className="weibull-panel-head">
-            <div><strong>Life data</strong><span>IEC 61649 Clause 7 ? one row per distinct time</span></div>
+            <div><strong>Life data</strong><span>IEC 61649 Clause 7 — one row per distinct time</span></div>
             <div className="weibull-example-buttons" aria-label="Load an example data set">
               <button type="button" onClick={() => loadExample("annexE")} title="Complete data, IEC 61649 Annex E">Annex E</button>
               <button type="button" onClick={() => loadExample("annexB")} title="Singly censored data, IEC 61649 Annex B">Annex B</button>
@@ -533,7 +530,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
         <div className="weibull-main">
           <section className="weibull-plot-panel">
             <div className="weibull-panel-head">
-              <div><strong>Weibull probability plot</strong><span>ln(t ? t?) against ln[?ln(1 ? F)] ? Benard median ranks</span></div>
+              <div><strong>Weibull probability plot</strong><span>ln(t − t₀) against ln[−ln(1 − F)] — Benard median ranks</span></div>
               <span className={`weibull-method-badge ${record.options.method}`}>{record.options.method.toUpperCase()}</span>
             </div>
             <WeibullPlot analysis={analysis} suspendedTimes={suspendedTimes}/>
@@ -544,18 +541,18 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
               <>
                 <div className="weibull-result-cards">
                   <article className="weibull-result-card primary">
-                    <span>Shape ?</span>
+                    <span>Shape β</span>
                     <strong>{analysis.beta.toFixed(4)}</strong>
                     <small>{formatInterval(analysis.betaCi, confidence)}</small>
                   </article>
                   <article className="weibull-result-card primary">
-                    <span>Scale ?</span>
+                    <span>Scale η</span>
                     <strong>{formatValue(analysis.eta)}</strong>
                     <small>{formatInterval(analysis.etaCi, confidence, analysis.method === "weibayes")}</small>
                   </article>
                   {analysis.t0 > 0 && (
                     <article className="weibull-result-card">
-                      <span>Location t?</span>
+                      <span>Location t₀</span>
                       <strong>{formatValue(analysis.t0)}</strong>
                       <small>failure-free life</small>
                     </article>
@@ -571,7 +568,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
                     <small>Eq. 20</small>
                   </article>
                   <article className="weibull-result-card">
-                    <span>Plot fit r?</span>
+                    <span>Plot fit r²</span>
                     <strong>{analysis.r2.toFixed(4)}</strong>
                     <small>{METHOD_LABELS[analysis.method]}</small>
                   </article>
@@ -584,7 +581,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
 
                 <div className="weibull-result-grid">
                   <section className="weibull-table-card">
-                    <h3>B-lives ? Eq. 20</h3>
+                    <h3>B-lives — Eq. 20</h3>
                     <table>
                       <thead><tr><th>Percentile</th><th>Life</th><th>F(t)</th></tr></thead>
                       <tbody>
@@ -629,10 +626,10 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
                       ? "A straight line is fitted to the median-rank points using Benard plotting positions (Eq. 6) and adjusted ranks for suspensions (Eq. 7). X-on-Y minimises horizontal deviations; Y-on-X minimises vertical deviations. MRR is preferred for small samples and low percentiles (Clause 11)."
                       : analysis.method === "mle"
                         ? "The shape parameter solves the maximum-likelihood equation (Eq. 17) and the scale follows from Eq. 18. MLE is intended for singly censored samples with at least 10 relevant failures; parameter intervals use the observed Fisher information and are approximate."
-                        : "The shape parameter is fixed from prior knowledge and the scale follows from the WeiBayes equation (Eq. 48). With zero failures, ? uses the fictitious failure count from Clause 12.3 and is reported as a lower-bound estimate."}
+                        : "The shape parameter is fixed from prior knowledge and the scale η follows from the WeiBayes equation (Eq. 48). With zero failures, η uses the fictitious failure count from Clause 12.3 and is reported as a lower-bound estimate."}
                   </p>
-                  <p>B-lives use t(F) = t? + ??[?ln(1 ? F)]<sup>1/?</sup> (Eq. 20). MTTF uses t? + ???(1 + 1/?) (Eq. 19). The reliability function is R(t) = exp&#123;?[(t ? t?)/?]<sup>?</sup>&#125; and the hazard is h(t) = (?/?)?[(t ? t?)/?]<sup>??1</sup> (Eqs. 2?3).</p>
-                  <p>Plotting bounds are Beta-binomial intervals (Eqs. 39?40) at the 5 % and 95 % plotting positions. Parameter intervals are approximate and should be interpreted with the sample size, the number of failures and the censoring pattern in mind.</p>
+                  <p>B-lives use t(F) = t₀ + η × [−ln(1 − F)]<sup>1/β</sup> (Eq. 20). MTTF uses t₀ + η × Γ(1 + 1/β) (Eq. 19). The reliability function is R(t) = exp&#123;−[(t − t₀)/η]<sup>β</sup>&#125; and the hazard is h(t) = (β/η) × [(t − t₀)/η]<sup>β − 1</sup> (Eqs. 2–3).</p>
+                  <p>Plotting bounds are Beta-binomial intervals (Eqs. 39–40) at the 5% and 95% plotting positions. Parameter intervals are approximate and should be interpreted with the sample size, number of failures and censoring pattern in mind.</p>
                 </details>
               </>
             ) : (

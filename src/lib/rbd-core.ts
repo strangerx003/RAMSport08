@@ -109,7 +109,7 @@ export function analyzeRbd(components: RbdComponent[], links: RbdLink[]): RbdAna
       paths: 1,
       exact: true,
       note: "System result equals the selected component values.",
-      formula: "MTBF = 1 / ?",
+      formula: "MTBF = 1 / λ",
     };
   }
 
@@ -121,6 +121,9 @@ export function analyzeRbd(components: RbdComponent[], links: RbdLink[]): RbdAna
   if (!paths.length) return openResult("No complete path exists between the left-most and right-most blocks.");
 
   if (paths.length === 1) {
+    if (paths[0].length !== components.length) {
+      return openResult("One or more blocks are detached from the connected reliability path. Connect or remove them before calculating.");
+    }
     const metrics = seriesFormulas(components);
     return {
       ...metrics,
@@ -128,8 +131,8 @@ export function analyzeRbd(components: RbdComponent[], links: RbdLink[]): RbdAna
       configuration: "Series",
       paths: 1,
       exact: true,
-      note: "Applied the series equations from the approved formula sheet.",
-      formula: "?s = ??i; MTTRs = ?(?i ? MTTRi) / ?s; MTBFs = 1 / ?s",
+      note: "Applied the constant-rate series equations to the connected path.",
+      formula: "λs = Σλi; MTTRs = Σ(λi × MTTRi) / λs; MTBFs = 1 / λs",
     };
   }
 
@@ -147,6 +150,15 @@ export function analyzeRbd(components: RbdComponent[], links: RbdLink[]): RbdAna
         .filter(Boolean),
     ),
   ];
+  const branchIdSets = branchKeys.map((key) => new Set(key.split(",").map(Number)));
+  const overlappingBranches = branchIdSets.some((left, leftIndex) =>
+    branchIdSets.some((right, rightIndex) =>
+      rightIndex > leftIndex && [...left].some((id) => right.has(id)),
+    ),
+  );
+  if (overlappingBranches) {
+    return openResult("Cross-linked or dependent branches are not supported by the K-out-of-N approximation. Simplify the model or use a validated network solver.");
+  }
   const branchChannels = branchKeys.map((key, index) => {
     const branch = key
       .split(",")
@@ -169,9 +181,9 @@ export function analyzeRbd(components: RbdComponent[], links: RbdLink[]): RbdAna
     configuration: "K-out-of-N",
     koon: { k, n },
     paths: n,
-    exact: true,
-    note: `Applied ${k}oo${n} using the K-out-of-N equation from the approved formula sheet${common.length ? ", with shared blocks combined in series" : ""}.`,
-    formula: "?s = n! / ((r?1)!(n-r+1)!) ? ?i^(n-r+1) ? Ti^(n-r); MTTRs = 1 / ((n-r+1)?)",
+    exact: false,
+    note: `Applied an approximate ${k}oo${n} reduction${common.length ? ", with shared blocks combined in series" : ""}. It assumes independent channels, constant failure and repair rates, perfect coverage, and no common-cause failures.`,
+    formula: "λs = n! / ((r−1)!(n−r+1)!) × λi^(n−r+1) × Ti^(n−r); MTTRs = 1 / ((n−r+1)μ)",
   };
 }
 

@@ -138,7 +138,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
     const rows: ExportRow[] = analysis.items.map(result => ({
       tag: result.tag,
       description: result.description,
-      lambda: result.mtbfHours ? result.mtbfHours.toFixed(1) : "?",
+      lambda: result.mtbfHours ? result.mtbfHours.toFixed(1) : "—",
       mttr: (record.items.find(item => item.id === result.id)?.mttr ?? 0).toFixed(1),
       recommendedSpares: Math.round(result.recommendedSpares),
       cycleServiceLevel: `${(result.cycleServiceLevel * 100).toFixed(1)}%`,
@@ -177,7 +177,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
   }
 
   function importRegister() {
-    if (registerLoading) { setNotice("The project Data Register is still loading ? try again in a moment."); return; }
+    if (registerLoading) { setNotice("The project Data Register is still loading — try again in a moment."); return; }
     if (!register.length) { setNotice("The project Data Register is empty. Add components there first."); return; }
     setRecord(current => {
       const linked = new Map(current.items.filter(item => item.assetId).map(item => [item.assetId as string, item]));
@@ -206,8 +206,9 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
   async function saveNow() {
     if (!saveTarget) { setSaveOpen(true); return; }
     setSaving(true);
-    await saveDocument(saveTarget, snapshot(), true);
+    const saved = await saveDocument(saveTarget, snapshot(), true);
     setSaving(false);
+    if (!saved) { setNotice("Save failed. Your latest changes remain open; check the connection and try again."); return; }
     setNotice(`Saved to ${saveTarget}.`);
   }
 
@@ -226,7 +227,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
   const saveName = saveTarget?.split("/").pop() || "Untitled Spares";
 
   function formatValue(value: number, digits = 2) {
-    if (!Number.isFinite(value)) return "?";
+    if (!Number.isFinite(value)) return "—";
     if (value === 0) return "0";
     const magnitude = Math.abs(value);
     if (magnitude >= 1e6 || magnitude < 1e-3) return value.toExponential(3);
@@ -243,7 +244,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
         ariaLabel="Spare parts headline results"
         metrics={[
           { symbol: "NPV", name: "Total life cycle cost", value: formatCurrency(analysis.totals.lccNpv), primary: true },
-          { symbol: "?C", name: "Undiscounted total", value: formatCurrency(analysis.totals.lccUndiscounted), primary: true },
+          { symbol: "°C", name: "Undiscounted total", value: formatCurrency(analysis.totals.lccUndiscounted), primary: true },
           { symbol: "SL", name: "Weighted service level", value: `${(analysis.totals.weightedServiceLevel * 100).toFixed(1)}%` },
           { symbol: "Nf", name: "Annual failures", value: analysis.totals.annualFailures.toFixed(1), unit: "/yr" },
         ]}
@@ -301,25 +302,21 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
           <Icons.plus/><span>Add item</span>
         </button>
         <button type="button" className="spares-button" onClick={() => void saveNow()} disabled={saving}>
-          <Icons.save/><span>{saving ? "Saving?" : "Save"}</span>
+          <Icons.save/><span>{saving ? "Saving…" : "Save"}</span>
         </button>
         <button type="button" className="spares-button primary" onClick={() => setSaveOpen(true)}>
           <Icons.download/><span>Save as</span>
         </button>
       </header>
 
-      <div className="spares-statusbar">
-        <span>{analysis.ok ? `${analysis.items.length} item${analysis.items.length === 1 ? "" : "s"} ? Spare analysis` : "No items yet"}</span>
-        <span>{saving ? "Saving?" : saveTarget ? `Linked to ${saveName}` : "Not saved to a project file"}</span>
-        {notice && <button type="button" className="spares-notice" onClick={() => setNotice("")}>{notice} ?</button>}
-      </div>
+      {notice && <div className="spares-statusbar notice-only"><button type="button" className="spares-notice" onClick={() => setNotice("")}>{notice}</button></div>}
 
       <div className="spares-layout">
         <aside className="spares-input-panel">
           <div className="spares-panel-head">
             <div><strong>Items</strong><span>Imported from the Data Register or added manually</span></div>
             <button type="button" className="spares-button small" onClick={importRegister} disabled={registerLoading}>
-              <Icons.table/><span>{registerLoading ? "Loading?" : "Import"}</span>
+              <Icons.table/><span>{registerLoading ? "Loading…" : "Import"}</span>
             </button>
           </div>
 
@@ -346,7 +343,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                   <th>Description</th>
                   <th>System</th>
                   <th>Qty</th>
-                  <th>? (1/h)</th>
+                  <th>λ (1/h)</th>
                   <th>MTTR (h)</th>
                   <th>Lead time (d)</th>
                   <th>Repair (d)</th>
@@ -373,7 +370,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                         <td><input type="number" value={result ? String(Math.round(result.recommendedSpares)) : "0"} readOnly aria-label={`Recommended spares for ${item.tag}`}/></td>
                         <td>
                           <button type="button" className="spares-task-toggle" onClick={() => setExpanded(expanded === item.id ? null : item.id)} aria-expanded={expanded === item.id}>
-                            {result ? `${(result.cycleServiceLevel * 100).toFixed(1)}%` : "?"} {expanded === item.id ? "?" : "?"}
+                            {result ? `${(result.cycleServiceLevel * 100).toFixed(1)}%` : "—"} {expanded === item.id ? "▾" : "▸"}
                           </button>
                         </td>
                         <td><button type="button" className="spares-row-delete" onClick={() => removeItem(item.id)} aria-label={`Remove ${item.tag}`}><Icons.trash/></button></td>
@@ -412,7 +409,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
 
                               {result && (
                                 <dl className="spares-result-detail">
-                                  <div><dt>MTBF</dt><dd>{result.mtbfHours ? `${formatValue(result.mtbfHours, 1)} h` : "?"}</dd></div>
+                                  <div><dt>MTBF</dt><dd>{result.mtbfHours ? `${formatValue(result.mtbfHours, 1)} h` : "—"}</dd></div>
                                   <div><dt>Annual failures</dt><dd>{formatValue(result.annualFailures, 2)}</dd></div>
                                   <div><dt>Pipeline stock</dt><dd>{Math.round(result.pipelineStock)}</dd></div>
                                   <div><dt>Reorder point</dt><dd>{Math.round(result.reorderPoint)}</dd></div>
@@ -420,7 +417,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                                   <div><dt>Expected backorders</dt><dd>{formatValue(result.expectedBackorders, 2)}</dd></div>
                                   <div><dt>Stockout risk</dt><dd>{(result.stockoutRisk * 100).toFixed(1)}%</dd></div>
                                   <div><dt>Last-time buy</dt><dd>{Math.round(result.lastTimeBuyQty)}</dd></div>
-                                  <div><dt>Operational availability</dt><dd>{result.operationalAvailability === null ? "?" : `${(result.operationalAvailability * 100).toFixed(2)}%`}</dd></div>
+                                  <div><dt>Operational availability</dt><dd>{result.operationalAvailability === null ? "—" : `${(result.operationalAvailability * 100).toFixed(2)}%`}</dd></div>
                                   <div><dt>Spares NPV</dt><dd>{formatCurrency(result.lccNpv)}</dd></div>
                                 </dl>
                               )}

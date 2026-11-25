@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Weibull Analysis ? IEC 61649 life-data workbench
+   Weibull Analysis — IEC 61649 life-data workbench
    Matches the RBD / FTA / Data Register workbench shell.
    ========================================================================== */
 
@@ -7,13 +7,14 @@
   height:calc(100vh - 176px);
   min-height:620px;
   display:grid;
-  grid-template-rows:44px 26px minmax(0,1fr);
+  grid-template-rows:44px minmax(0,1fr);
   border:1px solid #bdcad7;
   border-radius:7px;
   background:#fff;
   overflow:hidden;
   box-shadow:0 5px 18px rgba(18,42,66,.07);
 }
+.weibull-workbench:has(.weibull-statusbar){grid-template-rows:44px 26px minmax(0,1fr)}
 
 /* ---------------------------------------------------------------- toolbar */
 .weibull-toolbar{
@@ -640,7 +641,7 @@ html[data-theme="dark"] .file-preview-icon.weibull{background:#102f3b;color:#5cc
 .weibull-material-policy{background:#fffdf6!important;border-right:1px solid #edf1f5}
 .weibull-material-policy input{color:#8a6414;font-weight:700;text-align:right;padding-right:6px}
 .weibull-material-policy input:hover{background:#fffaf0;border-color:#eadfbe}
-.weibull-material-policy small{display:block;margin-top:-4px;padding-right:6px;color:#a08b52;font-size:7.5px;text-align:right;font-variant-numeric:tabular-nums}
+.weibull-material-policy small{display:block;margin-top:2px;padding-right:6px;color:#80651f;font-size:9px;font-weight:650;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .weibull-row-delete{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:4px;background:transparent;color:#96a6b5;cursor:pointer}
 .weibull-row-delete:hover{background:#fbecee;color:#b23b47}
 .weibull-row-delete svg{width:12px;height:12px}
@@ -655,6 +656,7 @@ html[data-theme="dark"] .file-preview-icon.weibull{background:#102f3b;color:#5cc
 .weibull-formula-grid>div.wide{grid-column:1/-1;border-right:0}
 .weibull-formula-grid b{display:block;color:#3b556c;font-size:10px;font-weight:800}
 .weibull-formula-grid code{display:block;margin:5px 0;color:#b21f45;font:700 12px/1.4 Consolas,"SF Mono",monospace;overflow-wrap:anywhere}
+.weibull-formula-grid .formula-fraction{display:inline-grid;grid-template-rows:auto auto;vertical-align:middle;margin:0 3px;line-height:1;text-align:center}.weibull-formula-grid .formula-fraction>span:first-child{padding:0 3px 2px;border-bottom:1px solid currentColor}.weibull-formula-grid .formula-fraction>span:last-child{padding:2px 3px 0}
 .weibull-formula-grid p{margin:0;color:#687d91;font-size:9.5px;line-height:1.45}
 .weibull-library-table td{white-space:normal}
 

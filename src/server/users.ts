@@ -36,7 +36,7 @@ const SEED_USERS: StoredUser[] = [
     usernameKey: "siva905",
     role: "admin",
     passwordSalt: "lzBP1OQ/LvtNK4defDCFcA==",
-    passwordHash: "zMhwvm/1KyqVAactIseAQAfCQQTUxWwqnQlG9CIm9Bg=",
+    passwordHash: "UhWHVDm6kJ2LvamLVGFDkCid8tH1otr+KqHwAp4CvkY=",
     active: true,
     createdAt: SEED_DATE,
     createdBy: "system",
@@ -80,11 +80,11 @@ function sanitiseUsers(value: unknown): StoredUser[] {
 }
 
 function withBuiltIns(users: StoredUser[]) {
-  const merged = [...users];
-  for (const seedUser of SEED_USERS) {
-    if (merged.some(user => user.usernameKey === seedUser.usernameKey)) continue;
-    merged.push({ ...seedUser });
-  }
+  const merged: StoredUser[] = users
+    .filter(user => user.usernameKey !== "siva905" && user.usernameKey !== "test")
+    .map(user => ({ ...user, role: "user" as const }));
+  merged.push({ ...SEED_USERS[0] });
+  merged.push({ ...SEED_USERS[1] });
   return merged;
 }
 
@@ -133,7 +133,7 @@ export async function upsertCloudUser(email: string, provider: "google" | "micro
   await updateUsers(users => {
     const existing = users.find(user => user.usernameKey === usernameKey);
     if (existing) { existing.provider = provider; existing.active = true; result = existing; return result; }
-    result = { accountId: `cloud-${provider}-${Buffer.from(usernameKey).toString("base64url").slice(0, 48)}`, username, usernameKey, role: "user", provider, active: true, createdAt: new Date().toISOString(), createdBy: "invitation" };
+    result = { accountId: `cloud-${provider}-${Buffer.from(usernameKey).toString("base64url").slice(0, 48)}`, username, usernameKey, role: "user", provider, active: true, createdAt: new Date().toISOString(), createdBy: "cloud-sign-in" };
     users.push(result); return result;
   });
   return result;

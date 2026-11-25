@@ -31,7 +31,7 @@
   height: calc(100vh - 176px);
   min-height: 640px;
   display: grid;
-  grid-template-rows: auto 28px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   border: 1px solid #bdcad7;
   border-radius: 8px;
   background: var(--lw-bg);
@@ -39,6 +39,9 @@
   overflow: hidden;
   box-shadow: 0 5px 18px rgba(18, 42, 66, 0.07);
   font-size: 11px;
+}
+:is(.lcc-pm-workbench, .lcc-cm-workbench, .spares-workbench):has(:is(.lcc-pm-statusbar, .lcc-cm-statusbar, .spares-statusbar)) {
+  grid-template-rows: auto 28px minmax(0, 1fr);
 }
 
 /* Headline results are published into the application header band through
@@ -190,9 +193,9 @@
   align-items: center;
   gap: 16px;
   padding: 0 11px;
-  border-bottom: 1px solid #dce4ec;
-  background: #fbfcfe;
-  color: #6b7f92;
+  border-bottom: 1px solid var(--ds-line);
+  background: var(--ds-surface-sunken);
+  color: var(--ds-muted);
   font-size: 9.5px;
   overflow: hidden;
   white-space: nowrap;
@@ -209,9 +212,9 @@
   max-width: 34%;
   overflow: hidden;
   padding: 2px 7px;
-  border: 1px solid #c9e6db;
+  border: 1px solid #b9ddd0;
   border-radius: 4px;
-  background: #eaf7f1;
+  background: #e6f3ed;
   color: #1f7257;
   font-size: 9px;
   font-weight: 650;

@@ -16,8 +16,8 @@ export const TYPE_LABELS: Record<FileEntry["type"], string> = {
   weibull: "Weibull Analysis",
   mil217f: "MIL-HDBK-217F Prediction",
   fmeca: "FMEA / FMECA Worksheet",
-  lccpm: "Life Cycle Cost ? Preventive Maintenance",
-  lcccm: "Life Cycle Cost ? Corrective Maintenance",
+  lccpm: "Life Cycle Cost — Preventive Maintenance",
+  lcccm: "Life Cycle Cost — Corrective Maintenance",
   spares: "Spare Parts Analysis",
 };
 

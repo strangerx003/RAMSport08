@@ -24,7 +24,7 @@ export const DOCUMENT_KINDS: DocumentKindDef[] = [
     kind: "data",
     label: "Data Register",
     shortLabel: "Data Register",
-    extension: ".data",
+    extension: ".dreg",
     description: "Component baseline that every other module imports from.",
   },
   {
@@ -64,14 +64,14 @@ export const DOCUMENT_KINDS: DocumentKindDef[] = [
   },
   {
     kind: "lccpm",
-    label: "Life Cycle Cost ? Preventive Maintenance",
+    label: "Life Cycle Cost — Preventive Maintenance",
     shortLabel: "LCC-PM",
     extension: ".lccpm",
     description: "Preventive-maintenance tasks and whole-life cost (IEC 60300-3-3).",
   },
   {
     kind: "lcccm",
-    label: "Life Cycle Cost ? Corrective Maintenance",
+    label: "Life Cycle Cost — Corrective Maintenance",
     shortLabel: "LCC-CM",
     extension: ".lcccm",
     description: "Corrective repair demand and whole-life cost (IEC 60300-3-3).",
@@ -91,6 +91,7 @@ export function documentKindDef(kind: DocumentKind): DocumentKindDef {
 
 export function documentKindForExtension(extension: string): DocumentKind | null {
   const needle = extension.replace(/^\./, "").toLowerCase();
+  if (needle === "data") return "data";
   return DOCUMENT_KINDS.find(entry => entry.extension.slice(1) === needle)?.kind ?? null;
 }
 

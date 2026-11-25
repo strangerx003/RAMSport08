@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import LoginScreen from "@/components/auth/LoginScreen";
+import "./login.css";
 
 export const metadata: Metadata = {
-  title: "Sign in ? RAMSport",
+  title: "Sign in — RAMSport",
   description: "Sign in to your RAMSport engineering workspace.",
 };
 

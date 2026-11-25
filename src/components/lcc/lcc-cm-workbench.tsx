@@ -4,12 +4,12 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   analyzeLcc,
   DEFAULT_LCC_INPUTS,
-  defaultCmProfile,
   emptyCmAsset,
   cmAssetFromRegister,
   type LccCmAsset,
   type LccCmDocument,
   type LccCmProfile,
+  type LccCmWorksheet,
   type LccInputs,
   type LccPeriodKey,
 } from "@/engine/lcc";
@@ -41,6 +41,17 @@ function numberValue(value: string, minimum = 0) {
   return Number.isFinite(parsed) ? Math.max(minimum, parsed) : minimum;
 }
 
+const DEFAULT_CM_WORKSHEET: LccCmWorksheet = {
+  failureMode: "",
+  dutyCyclePercent: 100,
+  maintenanceLevel: "",
+  maintenanceTask: "",
+  standardTool: "",
+  specialTool: "",
+  maintainer: "",
+  note: "",
+};
+
 export default function LccCmWorkbench({ documentPath, onReportChange }: { documentPath?: string; onReportChange?: (rows: ExportRow[]) => void }) {
   const [record, setRecord] = useState<LccCmDocument>(defaultDocument);
   const [register, setRegister] = useState<Asset[]>([]);
@@ -53,7 +64,6 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
   const hydratedPath = useRef<string | null>(null);
   const autoSeeded = useRef(false);
   const [periodKey, setPeriodKey] = useState<LccPeriodKey>("year");
-  const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
     setSaveTarget(documentPath ?? null);
@@ -135,8 +145,8 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
         tag: result.tag,
         description: result.description,
         cm: asset
-          ? `${asset.cm.crewSize} crew ? ${asset.cm.labourRate}/h ? parts ${asset.cm.partsCostPerRepair} ? delay ${asset.cm.logisticDelayHours}h`
-          : "?",
+          ? `${asset.cm.crewSize} crew — ${asset.cm.labourRate}/h — parts ${asset.cm.partsCostPerRepair} — delay ${asset.cm.logisticDelayHours}h`
+          : "—",
         acquisition: result.acquisition.toFixed(2),
         npv: result.selectedNpv.toFixed(2),
       };
@@ -166,6 +176,13 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
     }));
   }
 
+  function updateWorksheet(id: string, patch: Partial<LccCmWorksheet>) {
+    setRecord(current => ({
+      ...current,
+      assets: current.assets.map(asset => asset.id === id ? { ...asset, worksheet: { ...DEFAULT_CM_WORKSHEET, ...asset.worksheet, ...patch } } : asset),
+    }));
+  }
+
   function addAsset() {
     setRecord(current => {
       const asset = emptyCmAsset(current.inputs);
@@ -178,7 +195,7 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
   }
 
   function importRegister() {
-    if (registerLoading) { setNotice("The project Data Register is still loading ? try again in a moment."); return; }
+    if (registerLoading) { setNotice("The project Data Register is still loading — try again in a moment."); return; }
     if (!register.length) { setNotice("The project Data Register is empty. Add components there first."); return; }
     setRecord(current => {
       const linked = new Map(current.assets.filter(asset => asset.assetId).map(asset => [asset.assetId as string, asset]));
@@ -207,8 +224,9 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
   async function saveNow() {
     if (!saveTarget) { setSaveOpen(true); return; }
     setSaving(true);
-    await saveDocument(saveTarget, snapshot(), true);
+    const saved = await saveDocument(saveTarget, snapshot(), true);
     setSaving(false);
+    if (!saved) { setNotice("Save failed. Your latest changes remain open; check the connection and try again."); return; }
     setNotice(`Saved to ${saveTarget}.`);
   }
 
@@ -227,7 +245,7 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
   const saveName = saveTarget?.split("/").pop() || "Untitled LCC-CM";
 
   function formatValue(value: number, digits = 2) {
-    if (!Number.isFinite(value)) return "?";
+    if (!Number.isFinite(value)) return "—";
     if (value === 0) return "0";
     const magnitude = Math.abs(value);
     if (magnitude >= 1e6 || magnitude < 1e-3) return value.toExponential(3);
@@ -244,7 +262,7 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
         ariaLabel="Corrective maintenance life cycle cost headline results"
         metrics={[
           { symbol: "NPV", name: "Total life cycle cost", value: formatCurrency(analysis.selected.npv), primary: true },
-          { symbol: "?C", name: "Undiscounted total", value: formatCurrency(analysis.selected.undiscounted), primary: true },
+          { symbol: "°C", name: "Undiscounted total", value: formatCurrency(analysis.selected.undiscounted), primary: true },
           { symbol: "EAC", name: "Equivalent annual cost", value: formatCurrency(analysis.selected.eac), unit: "/yr" },
           { symbol: "c/h", name: "Cost per operating hour", value: formatCurrency(analysis.selected.costPerOperatingHour) },
         ]}
@@ -299,136 +317,109 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
           <Icons.plus/><span>Add Asset</span>
         </button>
         <button type="button" className="lcc-cm-button" onClick={() => void saveNow()} disabled={saving}>
-          <Icons.save/><span>{saving ? "Saving?" : "Save"}</span>
+          <Icons.save/><span>{saving ? "Saving…" : "Save"}</span>
         </button>
         <button type="button" className="lcc-cm-button primary" onClick={() => setSaveOpen(true)}>
           <Icons.download/><span>Save as</span>
         </button>
       </header>
 
-      <div className="lcc-cm-statusbar">
-        <span>{analysis.ok ? `${analysis.assets.length} asset${analysis.assets.length === 1 ? "" : "s"} ? Corrective Maintenance` : "No assets yet"}</span>
-        <span>{saving ? "Saving?" : saveTarget ? `Linked to ${saveName}` : "Not saved to a project file"}</span>
-        {notice && <button type="button" className="lcc-cm-notice" onClick={() => setNotice("")}>{notice} ?</button>}
-      </div>
+      {notice && <div className="lcc-cm-statusbar notice-only"><button type="button" className="lcc-cm-notice" onClick={() => setNotice("")}>{notice}</button></div>}
 
       <div className="lcc-cm-layout">
         <aside className="lcc-cm-input-panel">
           <div className="lcc-cm-panel-head">
-            <div><strong>Assets</strong><span>Imported from the Data Register or added manually</span></div>
+            <div><strong>Corrective-maintenance register</strong><span>One Excel-style line per part; Quantity is entered once and drives all calculations.</span></div>
             <button type="button" className="lcc-cm-button small" onClick={importRegister} disabled={registerLoading}>
-              <Icons.table/><span>{registerLoading ? "Loading?" : "Import"}</span>
+              <Icons.table/><span>{registerLoading ? "Loading…" : "Import"}</span>
             </button>
           </div>
 
           <div className="lcc-cm-table-scroll">
             <table className="lcc-cm-data-table">
               <colgroup>
-                <col style={{ width: 26 }} />
-                <col style={{ width: 76 }} />
-                <col />
-                <col style={{ width: 86 }} />
-                <col style={{ width: 48 }} />
-                <col style={{ width: 80 }} />
-                <col style={{ width: 62 }} />
+                <col style={{ width: 92 }} />
+                <col style={{ width: 190 }} />
+                <col style={{ width: 58 }} />
+                <col style={{ width: 160 }} />
                 <col style={{ width: 106 }} />
+                <col style={{ width: 92 }} />
+                <col style={{ width: 74 }} />
+                <col style={{ width: 112 }} />
+                <col style={{ width: 160 }} />
+                <col style={{ width: 120 }} />
+                <col style={{ width: 120 }} />
+                <col style={{ width: 110 }} />
+                <col style={{ width: 108 }} />
+                <col style={{ width: 108 }} />
+                <col style={{ width: 106 }} />
+                <col style={{ width: 124 }} />
+                <col style={{ width: 104 }} />
+                <col style={{ width: 112 }} />
+                <col style={{ width: 98 }} />
+                <col style={{ width: 118 }} />
+                <col style={{ width: 126 }} />
+                <col style={{ width: 200 }} />
                 <col style={{ width: 34 }} />
               </colgroup>
               <thead>
                 <tr>
-                  <th>#</th>
-                  <th>Tag</th>
+                  <th>P/N</th>
                   <th>Description</th>
-                  <th>System</th>
-                  <th>Qty</th>
-                  <th>? (1/h)</th>
-                  <th>MTTR (h)</th>
-                  <th>CM Profile</th>
+                  <th>Quantity</th>
+                  <th>Failure mode</th>
+                  <th>Failure rate (FPMH)</th>
+                  <th>MTBF (h)</th>
+                  <th>Duty cycle (%)</th>
+                  <th>Maintenance level</th>
+                  <th>Maintenance task</th>
+                  <th>Standard tool</th>
+                  <th>Special tool</th>
+                  <th>Maintainer</th>
+                  <th>Diagnosis (min)</th>
+                  <th>Logistics / access (min)</th>
+                  <th>Personnel</th>
+                  <th>Repair activity (min)</th>
+                  <th>Labour rate / h</th>
+                  <th>Downtime cost / h</th>
+                  <th>Callout cost</th>
+                  <th>Material / repair</th>
+                  <th>Labour / repair</th>
+                  <th>Remark / note</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                {record.assets.map((asset, index) => (
+                {record.assets.map(asset => (
                   <Fragment key={asset.id}>
                     <tr>
-                      <td>{index + 1}</td>
                       <td>{asset.tag}</td>
                       <td><input type="text" value={asset.description} onChange={event => updateAsset(asset.id, { description: event.target.value })} aria-label={`Description for ${asset.tag}`}/></td>
-                      <td>{asset.system}</td>
                       <td><input type="number" min="1" step="1" value={String(asset.qty)} onChange={event => updateAsset(asset.id, { qty: numberValue(event.target.value, 1) })} aria-label={`Quantity for ${asset.tag}`}/></td>
-                      <td><input type="number" min="0" step="0.000001" value={String(asset.lambda)} onChange={event => updateAsset(asset.id, { lambda: numberValue(event.target.value) })} aria-label={`Failure rate for ${asset.tag}`}/></td>
-                      <td><input type="number" min="0" step="0.1" value={String(asset.mttr)} onChange={event => updateAsset(asset.id, { mttr: numberValue(event.target.value) })} aria-label={`MTTR for ${asset.tag}`}/></td>
-                      <td>
-                        <button type="button" className="lcc-cm-task-toggle" onClick={() => setExpanded(expanded === asset.id ? null : asset.id)} aria-expanded={expanded === asset.id}>
-                          {asset.cm.crewSize} crew ? {asset.cm.labourRate}/h {expanded === asset.id ? "?" : "?"}
-                        </button>
-                      </td>
+                      <td><input value={asset.worksheet?.failureMode ?? ""} onChange={event => updateWorksheet(asset.id, { failureMode: event.target.value })} aria-label={`Failure mode for ${asset.tag}`}/></td>
+                      <td><input type="number" min="0" step="0.01" value={String(asset.lambda * 1_000_000)} onChange={event => updateAsset(asset.id, { lambda: numberValue(event.target.value) / 1_000_000 })} aria-label={`Failure rate in FPMH for ${asset.tag}`}/></td>
+                      <td>{asset.lambda > 0 ? formatValue(1 / asset.lambda, 0) : "—"}</td>
+                      <td><input type="number" min="0" max="100" step="1" value={String(asset.worksheet?.dutyCyclePercent ?? 100)} onChange={event => updateWorksheet(asset.id, { dutyCyclePercent: numberValue(event.target.value) })} aria-label={`Duty cycle for ${asset.tag}`}/></td>
+                      <td><input value={asset.worksheet?.maintenanceLevel ?? ""} onChange={event => updateWorksheet(asset.id, { maintenanceLevel: event.target.value })} aria-label={`Maintenance level for ${asset.tag}`}/></td>
+                      <td><input value={asset.worksheet?.maintenanceTask ?? ""} onChange={event => updateWorksheet(asset.id, { maintenanceTask: event.target.value })} aria-label={`Maintenance task for ${asset.tag}`}/></td>
+                      <td><input value={asset.worksheet?.standardTool ?? ""} onChange={event => updateWorksheet(asset.id, { standardTool: event.target.value })} aria-label={`Standard tool for ${asset.tag}`}/></td>
+                      <td><input value={asset.worksheet?.specialTool ?? ""} onChange={event => updateWorksheet(asset.id, { specialTool: event.target.value })} aria-label={`Special tool for ${asset.tag}`}/></td>
+                      <td><input value={asset.worksheet?.maintainer ?? ""} onChange={event => updateWorksheet(asset.id, { maintainer: event.target.value })} aria-label={`Maintainer for ${asset.tag}`}/></td>
+                      <td><input type="number" min="0" step="1" value={String(asset.cm.adminDelayHours * 60)} onChange={event => updateProfile(asset.id, { adminDelayHours: numberValue(event.target.value) / 60 })} aria-label={`Diagnosis minutes for ${asset.tag}`}/></td>
+                      <td><input type="number" min="0" step="1" value={String(asset.cm.logisticDelayHours * 60)} onChange={event => updateProfile(asset.id, { logisticDelayHours: numberValue(event.target.value) / 60 })} aria-label={`Logistics and access minutes for ${asset.tag}`}/></td>
+                      <td><input type="number" min="1" step="1" value={String(asset.cm.crewSize)} onChange={event => updateProfile(asset.id, { crewSize: numberValue(event.target.value, 1) })} aria-label={`Personnel for ${asset.tag}`}/></td>
+                      <td><input type="number" min="0" step="1" value={String(asset.mttr * 60)} onChange={event => updateAsset(asset.id, { mttr: numberValue(event.target.value) / 60 })} aria-label={`Repair duration in minutes for ${asset.tag}`}/></td>
+                      <td><input type="number" min="0" step="1" value={String(asset.cm.labourRate)} onChange={event => updateProfile(asset.id, { labourRate: numberValue(event.target.value) })} aria-label={`Labour rate for ${asset.tag}`}/></td>
+                      <td><input type="number" min="0" step="1" value={String(asset.cm.downtimeCostPerHour)} onChange={event => updateProfile(asset.id, { downtimeCostPerHour: numberValue(event.target.value) })} aria-label={`Downtime cost for ${asset.tag}`}/></td>
+                      <td><input type="number" min="0" step="1" value={String(asset.cm.calloutCost)} onChange={event => updateProfile(asset.id, { calloutCost: numberValue(event.target.value) })} aria-label={`Callout cost for ${asset.tag}`}/></td>
+                      <td><input type="number" min="0" step="1" value={String(asset.cm.partsCostPerRepair)} onChange={event => updateProfile(asset.id, { partsCostPerRepair: numberValue(event.target.value) })} aria-label={`Material cost for ${asset.tag}`}/></td>
+                      <td>{formatCurrency(asset.cm.crewSize * asset.cm.labourRate * asset.mttr)}</td>
+                      <td><input value={asset.worksheet?.note ?? ""} onChange={event => updateWorksheet(asset.id, { note: event.target.value })} aria-label={`Note for ${asset.tag}`}/></td>
                       <td><button type="button" className="lcc-cm-row-delete" onClick={() => removeAsset(asset.id)} aria-label={`Remove ${asset.tag}`}><Icons.trash/></button></td>
                     </tr>
-                    {expanded === asset.id && (
-                      <tr className="lcc-cm-task-row">
-                        <td colSpan={9}>
-                          <div className="lcc-cm-task-editor">
-                            <fieldset>
-                              <legend>Asset costs ({record.inputs.currency})</legend>
-                              <label>Unit acquisition
-                                <input type="number" min="0" step="100" value={String(asset.unitAcquisitionCost)} onChange={event => updateAsset(asset.id, { unitAcquisitionCost: numberValue(event.target.value) })}/>
-                              </label>
-                              <label>Installation
-                                <input type="number" min="0" step="100" value={String(asset.installationCost)} onChange={event => updateAsset(asset.id, { installationCost: numberValue(event.target.value) })}/>
-                              </label>
-                              <label>Disposal
-                                <input type="number" min="0" step="100" value={String(asset.disposalCost)} onChange={event => updateAsset(asset.id, { disposalCost: numberValue(event.target.value) })}/>
-                              </label>
-                              <label>Support / year
-                                <input type="number" min="0" step="100" value={String(asset.supportCostPerYear)} onChange={event => updateAsset(asset.id, { supportCostPerYear: numberValue(event.target.value) })}/>
-                              </label>
-                            </fieldset>
-
-                            <fieldset>
-                              <legend>Corrective-maintenance profile</legend>
-                              <label>Crew size
-                                <input type="number" min="1" step="1" value={String(asset.cm.crewSize)} onChange={event => updateProfile(asset.id, { crewSize: numberValue(event.target.value, 1) })}/>
-                              </label>
-                              <label>Labour ?/h
-                                <input type="number" min="0" step="1" value={String(asset.cm.labourRate)} onChange={event => updateProfile(asset.id, { labourRate: numberValue(event.target.value) })}/>
-                              </label>
-                              <label>Parts ? / repair
-                                <input type="number" min="0" step="10" value={String(asset.cm.partsCostPerRepair)} onChange={event => updateProfile(asset.id, { partsCostPerRepair: numberValue(event.target.value) })}/>
-                              </label>
-                              <label>Downtime ?/h
-                                <input type="number" min="0" step="10" value={String(asset.cm.downtimeCostPerHour)} onChange={event => updateProfile(asset.id, { downtimeCostPerHour: numberValue(event.target.value) })}/>
-                              </label>
-                              <label>Logistic delay h
-                                <input type="number" min="0" step="0.5" value={String(asset.cm.logisticDelayHours)} onChange={event => updateProfile(asset.id, { logisticDelayHours: numberValue(event.target.value) })}/>
-                              </label>
-                              <label>Admin delay h
-                                <input type="number" min="0" step="0.5" value={String(asset.cm.adminDelayHours)} onChange={event => updateProfile(asset.id, { adminDelayHours: numberValue(event.target.value) })}/>
-                              </label>
-                              <label>No-fault-found
-                                <input type="number" min="0" max="1" step="0.01" value={String(asset.cm.noFaultFoundRate)} onChange={event => updateProfile(asset.id, { noFaultFoundRate: Math.min(1, numberValue(event.target.value)) })}/>
-                              </label>
-                              <label>Callout ?
-                                <input type="number" min="0" step="10" value={String(asset.cm.calloutCost)} onChange={event => updateProfile(asset.id, { calloutCost: numberValue(event.target.value) })}/>
-                              </label>
-                              <label>Scrap rate
-                                <input type="number" min="0" max="1" step="0.01" value={String(asset.cm.scrapRate)} onChange={event => updateProfile(asset.id, { scrapRate: Math.min(1, numberValue(event.target.value)) })}/>
-                              </label>
-                              <label>Replacement ?
-                                <input type="number" min="0" step="100" value={String(asset.cm.replacementCost)} onChange={event => updateProfile(asset.id, { replacementCost: numberValue(event.target.value) })}/>
-                              </label>
-                            </fieldset>
-
-                            <button type="button" className="lcc-cm-add-row" onClick={() => updateProfile(asset.id, defaultCmProfile(record.inputs))}>
-                              <Icons.undo/><span> Reset profile to defaults</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
                   </Fragment>
                 ))}
-                {!record.assets.length && <tr><td colSpan={9} className="lcc-cm-table-empty">No assets. Import the Data Register or add an asset manually.</td></tr>}
+                {!record.assets.length && <tr><td colSpan={23} className="lcc-cm-table-empty">No parts yet. Import the Data Register or add a row manually.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -520,8 +511,8 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
                         <tr>
                           <th>Factor</th>
                           <th>NPV ({record.inputs.currency})</th>
-                          <th>?</th>
-                          <th>? %</th>
+                          <th><span className="sr-only">Actions</span></th>
+                          <th>× %</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -567,3 +558,4 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
     </section>
   );
 }
+

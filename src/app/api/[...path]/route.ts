@@ -2,7 +2,7 @@
  * Catch-all route handler for the RAMSport `/api/*` contract.
  *
  * All endpoints run in the Node.js runtime because they need the filesystem
- * fallback and the MongoDB driver. Responses are never cached.
+ * fallback and the PostgreSQL driver. Responses are never cached.
  */
 
 import { handleApi } from "@/server/api";

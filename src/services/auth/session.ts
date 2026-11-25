@@ -1,9 +1,9 @@
 /**
  * Client-side view of the server session.
  *
- * The session itself is an HttpOnly cookie owned by the server. This module
- * only asks `/api/auth/session` who is signed in; nothing is written to
- * localStorage or IndexedDB.
+ * The account session is an HttpOnly cookie owned by the server. This module
+ * asks `/api/auth/session` who is signed in and keeps only a per-tab activation
+ * marker in sessionStorage, so every newly opened tab starts at login.
  *
  * The result is memoised for the life of the tab. Every workspace page mounts
  * the shell, and re-asking the server on each route change made navigation feel
@@ -23,13 +23,41 @@ export type AccountSession = {
 
 let cached: AccountSession | null | undefined;
 let inflight: Promise<AccountSession | null> | null = null;
+const TAB_SESSION_KEY = "ramsport-tab-session";
+const OAUTH_TAB_PARAMETER = "tab-session";
+
+function activateTabSession() {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.setItem(TAB_SESSION_KEY, "active");
+}
+
+function consumeOAuthTabActivation() {
+  if (typeof window === "undefined") return false;
+  const url = new URL(window.location.href);
+  if (url.searchParams.get(OAUTH_TAB_PARAMETER) !== "activate") return false;
+  activateTabSession();
+  url.searchParams.delete(OAUTH_TAB_PARAMETER);
+  window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  return true;
+}
+
+function hasActiveTabSession() {
+  if (typeof window === "undefined") return false;
+  return window.sessionStorage.getItem(TAB_SESSION_KEY) === "active" || consumeOAuthTabActivation();
+}
 
 /** Synchronous snapshot for the first render, so a returning visit has no flash. */
 export function getCachedAccountSession(): AccountSession | null {
+  if (!hasActiveTabSession()) return null;
   return cached ?? null;
 }
 
 export async function getAccountSession(): Promise<AccountSession | null> {
+  if (!hasActiveTabSession()) {
+    cached = null;
+    inflight = null;
+    return null;
+  }
   if (cached !== undefined) return cached;
   if (inflight) return inflight;
 
@@ -67,6 +95,7 @@ export async function getAccountSession(): Promise<AccountSession | null> {
 export function clearAccountSessionCache() {
   cached = undefined;
   inflight = null;
+  if (typeof window !== "undefined") window.sessionStorage.removeItem(TAB_SESSION_KEY);
 }
 
 /**
@@ -78,6 +107,7 @@ export function clearAccountSessionCache() {
  * bouncing straight back to `/login`.
  */
 export function primeAccountSession(session: AccountSession) {
+  activateTabSession();
   cached = session;
   inflight = null;
 }

@@ -14,7 +14,7 @@ export type StoredUser = {
 export type NewUserInput = {
   username: string;
   password: string;
-  role: AccountRole;
+  role?: "user";
   /** Retained for call-site compatibility; the server records the signed-in administrator. */
   createdBy?: string;
 };
@@ -48,7 +48,7 @@ export async function listUsers(): Promise<StoredUser[]> {
     : [];
 }
 
-export async function createUser({ username, password, role }: NewUserInput): Promise<StoredUser> {
+export async function createUser({ username, password }: NewUserInput): Promise<StoredUser> {
   const trimmed = username.trim();
   if (trimmed.length < 3 || trimmed.length > 32) throw new Error("Username must be between 3 and 32 characters.");
   if (!/^[A-Za-z0-9._-]+$/.test(trimmed)) throw new Error("Username can use letters, numbers, dot, dash and underscore only.");
@@ -61,7 +61,7 @@ export async function createUser({ username, password, role }: NewUserInput): Pr
   const response = await fetch("/api/admin/users", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username: trimmed, password, role }),
+    body: JSON.stringify({ username: trimmed, password }),
   });
   const payload = await readJson<{ user?: StoredUser }>(response);
   if (!payload.user) throw new Error("The user could not be created.");
@@ -76,11 +76,11 @@ export async function removeUser(id: string, actorId?: string): Promise<void> {
   notifyUsersChanged();
 }
 
-const BUILT_IN_USERNAME_KEYS = new Set(["siva905", "test", "user"]);
+const BUILT_IN_USERNAME_KEYS = new Set(["siva905", "test"]);
 
 /**
- * Built-in accounts are seeded on first run and cannot be removed, so an
- * administrator can never lock the workspace out of its own sign-in accounts.
+ * The sole administrator and temporary evaluation login are protected. Every
+ * subscriber or administrator-created standard user remains removable.
  */
 export function isBuiltInAccount(user: StoredUser) {
   return BUILT_IN_USERNAME_KEYS.has(user.usernameKey);

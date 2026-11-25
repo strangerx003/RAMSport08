@@ -399,14 +399,14 @@ function itemResult(item: SpareItem, inputs: SparesInputs, selectedKey: LccPerio
     + (obsolescenceCost > 0 ? obsolescenceCost * discountFactor(discount, obsolescenceYear) : 0);
   const lccUndiscounted = initialCost + recurringNominal(annualRecurring, coveredYears, escalation) + obsolescenceCost;
 
-  if (lambda === 0) warnings.push(`${item.tag}: ? is zero, so the model recommends no stock beyond the pipeline.`);
+  if (lambda === 0) warnings.push(`${item.tag}: λ is zero, so the model recommends no stock beyond the pipeline.`);
   if (nonNegative(item.unitCost) === 0) warnings.push(`${item.tag}: unit cost is zero, so holding and replenishment cost cannot be valued.`);
   if (nonNegative(item.leadTimeDays) > 180) warnings.push(`${item.tag}: lead time exceeds 180 days; consider an insurance spare.`);
   if (targetServiceLevel < recommendedServiceLevel(item.criticality)) {
     warnings.push(`${item.tag}: target ${(targetServiceLevel * 100).toFixed(1)}% is below the ${(recommendedServiceLevel(item.criticality) * 100).toFixed(0)}% suggested for ${item.criticality}.`);
   }
   if (Number.isFinite(obsolescenceYear) && obsolescenceYear < years) {
-    warnings.push(`${item.tag}: obsolescence inside the horizon ? last-time buy of ${lastTimeBuyQty} unit${lastTimeBuyQty === 1 ? "" : "s"} is included.`);
+    warnings.push(`${item.tag}: obsolescence inside the horizon — last-time buy of ${lastTimeBuyQty} unit${lastTimeBuyQty === 1 ? "" : "s"} is included.`);
   }
 
   return {

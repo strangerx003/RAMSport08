@@ -32,10 +32,10 @@ export function factorial(value: number): number {
 
 /**
  * Series equations (from approved formula sheet):
- * ?s = ??i
- * MTTRs = ?(?i ? MTTRi) / ?s
- * MTBFs = 1 / ?s
- * A_s = 1 / (1 + ?s ? MTTRs)
+ * λs = Σλi
+ * MTTRs = Σ(λi × MTTRi) / λs
+ * MTBFs = 1 / λs
+ * A_s = 1 / (1 + λs × MTTRs)
  */
 export function seriesFormulas(components: Array<FormulaInput & { failureRate?: number; mttr?: number }>): EquivalentMetrics {
   const failureRate = components.reduce((total, component) => total + positive(component.failureRate ?? component.lambda), 0);
@@ -55,8 +55,8 @@ export function seriesFormulas(components: Array<FormulaInput & { failureRate?: 
 
 /**
  * K-out-of-N (r-out-of-n) equations (from attached-sheet):
- * ?s = n! / ((r?1)!(n-r+1)!) ? ?i^(n-r+1) ? Ti^(n-r)
- * MTTRs = 1 / ((n-r+1)?)
+ * λs = n! / ((r−1)!(n−r+1)!) × λi^(n−r+1) × Ti^(n−r)
+ * MTTRs = 1 / ((n−r+1)μ)
  * where T = 1/?
  * Heterogeneous channels approximated using geometric mean for ? and mean repair rate.
  */
@@ -95,17 +95,17 @@ export function singleBlockFormulas(component: FormulaInput & { failureRate?: nu
 export const RBD_FORMULAS = {
   series: {
     name: "Series",
-    formula: "?s = ??i; MTTRs = ?(?i ? MTTRi) / ?s; MTBFs = 1 / ?s",
+    formula: "λs = Σλi; MTTRs = Σ(λi × MTTRi) / λs; MTBFs = 1 / λs",
     description: "All components must function for system success",
   },
   kOutOfN: {
     name: "K-out-of-N",
-    formula: "?s = n! / ((r?1)!(n-r+1)!) ? ?i^(n-r+1) ? Ti^(n-r); MTTRs = 1 / ((n-r+1)?)",
+    formula: "λs = n! / ((r−1)!(n−r+1)!) × λi^(n−r+1) × Ti^(n−r); MTTRs = 1 / ((n−r+1)μ)",
     description: "At least k out of n components must function",
   },
   single: {
     name: "Single block",
-    formula: "MTBF = 1 / ?",
+    formula: "MTBF = 1 / λ",
     description: "Single component/system block",
   },
 } as const;
