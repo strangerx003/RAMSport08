@@ -112,7 +112,7 @@
 .register-table-wrap::-webkit-scrollbar-thumb:hover { background: #93a7b8; }
 
 .register-table {
-  width: 100%;
+  width: calc(100% - 2px);
   min-width: 980px;
   table-layout: fixed;
   border-collapse: separate;
