@@ -25,6 +25,38 @@ let cached: AccountSession | null | undefined;
 let inflight: Promise<AccountSession | null> | null = null;
 const TAB_SESSION_KEY = "ramsport-tab-session";
 const OAUTH_TAB_PARAMETER = "tab-session";
+const TAB_INSTANCE = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+let tabChannel: BroadcastChannel | null = null;
+
+/** A duplicated browser tab can inherit sessionStorage. The channel therefore
+ * lets an already active RAMSport tab reject that duplicate before it can use
+ * the shared HttpOnly cookie. */
+function tabAccessChannel() {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") return null;
+  if (tabChannel) return tabChannel;
+  tabChannel = new BroadcastChannel("ramsport-tab-access");
+  tabChannel.onmessage = event => {
+    const message = event.data as { type?: string; id?: string } | null;
+    if (message?.type === "claim" && message.id && message.id !== TAB_INSTANCE && hasActiveTabSession()) {
+      tabChannel?.postMessage({ type: "occupied", id: message.id });
+    }
+  };
+  return tabChannel;
+}
+
+async function hasExclusiveTabSession() {
+  const channel = tabAccessChannel();
+  if (!channel) return true;
+  return await new Promise<boolean>(resolve => {
+    let occupied = false;
+    const listener = (event: MessageEvent<{ type?: string; id?: string }>) => {
+      if (event.data?.type === "occupied" && event.data.id === TAB_INSTANCE) occupied = true;
+    };
+    channel.addEventListener("message", listener);
+    channel.postMessage({ type: "claim", id: TAB_INSTANCE });
+    window.setTimeout(() => { channel.removeEventListener("message", listener); resolve(!occupied); }, 140);
+  });
+}
 
 function activateTabSession() {
   if (typeof window === "undefined") return;
@@ -56,6 +88,10 @@ export async function getAccountSession(): Promise<AccountSession | null> {
   if (!hasActiveTabSession()) {
     cached = null;
     inflight = null;
+    return null;
+  }
+  if (!(await hasExclusiveTabSession())) {
+    clearAccountSessionCache();
     return null;
   }
   if (cached !== undefined) return cached;
