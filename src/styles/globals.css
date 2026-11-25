@@ -399,6 +399,9 @@ body{font-size:14px!important;line-height:1.5}
 .register-filter-values{max-height:76px}
 .register-table-wrap{overflow-x:auto!important}
 .register-table{width:max-content!important;min-width:calc(100% - 2px)!important}
+/* First-column filters must open into the workspace, never back over the
+   fixed navigation rail. Other headers retain right alignment near the edge. */
+.register-table thead th:first-child .register-filter-menu{left:0;right:auto}
 
 /* The navigation can be tucked away without taking working width from a module. */
 .navigation-toggle,.navigation-restore{width:28px;height:28px;display:grid;place-items:center;flex:none;border:1px solid rgba(255,255,255,.16);border-radius:5px;background:transparent;color:#b9cedb;cursor:pointer}.navigation-toggle{margin-left:auto}.navigation-toggle:hover,.navigation-restore:hover{background:rgba(255,255,255,.1);color:#fff}.navigation-toggle svg,.navigation-restore svg{width:15px;height:15px}.app-layout.nav-collapsed{grid-template-columns:0 minmax(0,1fr)}.app-layout.nav-collapsed .sidebar{transform:translateX(-100%)}.app-layout.nav-collapsed .navigation-toggle{visibility:hidden}.navigation-restore{position:fixed;left:12px;top:15px;z-index:31;border-color:#c9d7e1;background:#fff;color:#2e536c;box-shadow:0 3px 10px rgba(16,40,60,.14)}.navigation-restore svg{transform:rotate(180deg)}.sidebar{transition:transform .2s ease}.main-area{transition:margin .2s ease}html[data-theme="dark"] .navigation-restore{border-color:#31495e;background:#152536;color:#c7d8e6}
