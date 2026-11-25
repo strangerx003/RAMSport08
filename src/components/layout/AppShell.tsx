@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import DashboardLayout from "@/components/watermelon/astrix-dashboard/dashboard-layout";
 import { DashboardNavigationProvider } from "@/components/watermelon/astrix-dashboard/components/astrix/navigation";
+import { ThemeProvider } from "@/components/watermelon/astrix-dashboard/components/astrix/theme-provider";
 
 type NavigationItem = { href?: string; label: string; icon: typeof Icons.grid; planned?: boolean };
 
@@ -205,11 +206,11 @@ export default function AppShell({ children, title, documentName, document, eyeb
     );
   });
 
-  return <AppDialogProvider><DashboardNavigationProvider><DashboardLayout>
+  return <ThemeProvider><AppDialogProvider><DashboardNavigationProvider><DashboardLayout>
     <div className={`ramsport-astrix-page${hideHeader ? " no-page-header" : ""}`}>
       <header className="ramsport-astrix-path"><Breadcrumb className="document-path"><BreadcrumbList>{pathCrumbs}</BreadcrumbList></Breadcrumb></header>
       {!hideHeader && <section className="page-header"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1></div><div className="page-kpis" id="page-kpis"/>{actions && <div className="page-actions">{actions}</div>}</section>}
       <div className="page-content">{children}</div>
     </div>
-  </DashboardLayout></DashboardNavigationProvider></AppDialogProvider>;
+  </DashboardLayout></DashboardNavigationProvider></AppDialogProvider></ThemeProvider>;
 }
