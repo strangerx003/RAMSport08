@@ -115,7 +115,12 @@ export default function AppShell({ children, title, documentName, document, eyeb
     if (!ready) return;
     const controller = new AbortController();
     void loadProfile(controller.signal);
-    const refresh = () => { void loadProfile(undefined, true); };
+    // A focus event fires immediately after a successful sign-in in several
+    // browsers. Do not start a second profile request while the first one is
+    // still fresh; it made the first workspace page feel unnecessarily slow.
+    const refresh = () => {
+      if (!cachedProfile || Date.now() - cachedProfile.at >= PROFILE_TTL_MS) void loadProfile();
+    };
     window.addEventListener("ramsport-profile-updated", refresh);
     window.addEventListener("focus", refresh);
     return () => { controller.abort(); window.removeEventListener("ramsport-profile-updated", refresh); window.removeEventListener("focus", refresh); };

@@ -10,6 +10,8 @@ import { loadDocument, queueDocumentSave } from "@/services/documents/client";
 import { Asset, isAssetList, readAssets, saveAssets, starterAssets } from "@/data/workspace";
 
 type ColumnKey = keyof Asset | "mtbf" | "availability" | "fit" | "filler";
+type FilterMode = "equals" | "contains" | "startsWith" | "blank" | "notBlank";
+type ColumnFilter = { mode: FilterMode; value: string };
 
 /** Columns of the register grid. `width` is the default; every column can be
   *  resized by dragging the header edge (Excel-style) and double-clicking the
@@ -77,7 +79,7 @@ export default function DataRegister() {
   const [notice, setNotice] = useState("");
   const [noticeKind, setNoticeKind] = useState<"success" | "error">("success");
   const [filterColumn, setFilterColumn] = useState<ColumnKey | null>(null);
-  const [filters, setFilters] = useState<Partial<Record<ColumnKey, string>>>({});
+  const [filters, setFilters] = useState<Partial<Record<ColumnKey, ColumnFilter>>>({});
   const fileInput = useRef<HTMLInputElement>(null);
 
   /** Live column widths, seeded from the defaults in `tableColumns`. Resizing
@@ -148,7 +150,17 @@ export default function DataRegister() {
     if (document?.path) queueDocumentSave(document.path, rows);
   }, [loadedPath, rows, document?.path]);
 
-  const filtered = useMemo(() => rows.filter(row => Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()) && Object.entries(filters).every(([key, value]) => !value || valueFor(row, key as ColumnKey) === value)), [rows, query, filters]);
+  const filtered = useMemo(() => rows.filter(row => Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()) && Object.entries(filters).every(([key, filter]) => {
+    if (!filter) return true;
+    const value = valueFor(row, key as ColumnKey).trim().toLocaleLowerCase();
+    const needle = filter.value.trim().toLocaleLowerCase();
+    if (filter.mode === "blank") return !value;
+    if (filter.mode === "notBlank") return Boolean(value);
+    if (!needle) return true;
+    if (filter.mode === "contains") return value.includes(needle);
+    if (filter.mode === "startsWith") return value.startsWith(needle);
+    return value === needle;
+  })), [rows, query, filters]);
   const exportRows = useMemo(() => rows.map(row => Object.fromEntries(exportColumns.map(column => [column.key, valueFor(row, column.key)]))), [rows]);
 
   function valueFor(row: Asset, key: ColumnKey) {
@@ -230,6 +242,7 @@ export default function DataRegister() {
         <button className="wb-action" onClick={deleteSelected} disabled={!filtered[selectedRow]}><Icons.trash/>Delete</button>
         <span className="wb-separator"/>
         <label className="register-search"><Icons.search/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Find component, system or tag"/></label>
+        {Object.keys(filters).length > 0 && <button className="wb-action register-filter-clear" onClick={() => { setFilters({}); setFilterColumn(null); }}>Clear filters</button>}
         <span className="register-matches">{filtered.length} of {rows.length}</span>
       </header>
       <div className="register-table-wrap">
@@ -241,7 +254,16 @@ export default function DataRegister() {
             return <th key={column.key} className={column.computed ? "computed" : ""}>
               <span className="th-label">{column.label}</span>
               <button type="button" className={`register-filter${filters[column.key] ? " active" : ""}`} aria-label={`Filter ${column.label}`} onClick={event => { event.stopPropagation(); setFilterColumn(current => current === column.key ? null : column.key); }}>▾</button>
-              {filterColumn === column.key && <div className="register-filter-menu" onClick={event => event.stopPropagation()}><button type="button" onClick={() => { setFilters(current => ({ ...current, [column.key]: "" })); setFilterColumn(null); }}>All</button>{Array.from(new Set(rows.map(row => valueFor(row, column.key)))).sort().map(value => <button type="button" key={value} onClick={() => { setFilters(current => ({ ...current, [column.key]: value })); setFilterColumn(null); }}>{value}</button>)}</div>}
+              {filterColumn === column.key && <div className="register-filter-menu" onClick={event => event.stopPropagation()}>
+                <strong>Filter {column.label}</strong>
+                <select aria-label={`Filter rule for ${column.label}`} value={filters[column.key]?.mode ?? "equals"} onChange={event => setFilters(current => ({ ...current, [column.key]: { mode: event.target.value as FilterMode, value: current[column.key]?.value ?? "" } }))}>
+                  <option value="equals">Is equal to</option><option value="contains">Contains</option><option value="startsWith">Starts with</option><option value="blank">Is blank</option><option value="notBlank">Is not blank</option>
+                </select>
+                {!(["blank", "notBlank"] as FilterMode[]).includes(filters[column.key]?.mode ?? "equals") && <input aria-label={`Filter value for ${column.label}`} value={filters[column.key]?.value ?? ""} onChange={event => setFilters(current => ({ ...current, [column.key]: { mode: current[column.key]?.mode ?? "equals", value: event.target.value } }))} placeholder="Enter a value" autoFocus/>}
+                <div className="register-filter-actions"><button type="button" onClick={() => setFilterColumn(null)}>Apply</button><button type="button" onClick={() => { setFilters(current => { const next = { ...current }; delete next[column.key]; return next; }); setFilterColumn(null); }}>Clear</button></div>
+                <small>Quick values</small>
+                {Array.from(new Set(rows.map(row => valueFor(row, column.key)))).sort().slice(0, 50).map(value => <button type="button" className="register-filter-value" key={value} onClick={() => { setFilters(current => ({ ...current, [column.key]: { mode: "equals", value } })); setFilterColumn(null); }}>{value || "(Blanks)"}</button>)}
+              </div>}
               <span className="col-resizer" role="separator" aria-orientation="vertical" title="Drag to resize · double-click to autofit"
                 onMouseDown={event => beginColumnResize(column.key, event)}
                 onDoubleClick={() => autoFitColumn(column.key)}/>
