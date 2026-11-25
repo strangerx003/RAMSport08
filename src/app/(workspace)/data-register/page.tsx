@@ -289,7 +289,7 @@ export default function DataRegister() {
                 {!(["blank", "notBlank"] as FilterMode[]).includes(filters[column.key]?.mode ?? "equals") && <input aria-label={`Filter value for ${column.label}`} value={filters[column.key]?.value ?? ""} onChange={event => setFilters(current => ({ ...current, [column.key]: { mode: current[column.key]?.mode ?? "equals", value: event.target.value } }))} placeholder="Enter a value" autoFocus/>}
                 <div className="register-filter-actions"><button type="button" onClick={() => setFilterColumn(null)}>Apply</button><button type="button" onClick={() => { setFilters(current => { const next = { ...current }; delete next[column.key]; return next; }); setFilterColumn(null); }}>Clear</button></div>
                 <small>Quick values</small>
-                {Array.from(new Set(rows.map(row => valueFor(row, column.key)))).sort().slice(0, 50).map(value => <button type="button" className="register-filter-value" key={value} onClick={() => { setFilters(current => ({ ...current, [column.key]: { mode: "equals", value } })); setFilterColumn(null); }}>{value || "(Blanks)"}</button>)}
+                <div className="register-filter-values">{Array.from(new Set(rows.map(row => valueFor(row, column.key)))).sort().slice(0, 50).map(value => <button type="button" className="register-filter-value" key={value} onClick={() => { setFilters(current => ({ ...current, [column.key]: { mode: "equals", value } })); setFilterColumn(null); }}>{value || "(Blanks)"}</button>)}</div>
               </div>}
               <span className="col-resizer" role="separator" aria-orientation="vertical" title="Drag to resize · double-click to autofit"
                 onMouseDown={event => beginColumnResize(column.key, event)}

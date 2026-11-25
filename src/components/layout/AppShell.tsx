@@ -229,6 +229,7 @@ export default function AppShell({ children, title, documentName, document, eyeb
       })}</nav>
       <div className="sidebar-spacer"/>
     </aside>
+    {navCollapsed && <button className="navigation-restore" type="button" onClick={() => setNavCollapsed(false)} aria-label="Show navigation" title="Show navigation"><Icons.chevron/></button>}
     <main className="main-area">
       <header className="topbar">
         <Breadcrumb className="document-path"><BreadcrumbList>{pathCrumbs}</BreadcrumbList></Breadcrumb>
