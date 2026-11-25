@@ -120,8 +120,10 @@
 .register-table-wrap::-webkit-scrollbar-thumb:hover { background: #93a7b8; }
 
 .register-table {
-  width: calc(100% - 4px);
-  min-width: 980px;
+  /* Explicit col widths are authoritative. The flexible filler column absorbs
+     spare room; widening a real column must never shrink its neighbours. */
+  width: max-content;
+  min-width: calc(100% - 2px);
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
