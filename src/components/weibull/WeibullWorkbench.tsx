@@ -125,9 +125,15 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
   const [saving, setSaving] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [notice, setNotice] = useState("");
+  const [lifeFilter, setLifeFilter] = useState({ query: "", status: "all" });
   const [materialColumnWidths, setMaterialColumnWidths] = useState(MATERIAL_COLUMN_DEFAULTS);
   const [lifeDataColumnWidths, setLifeDataColumnWidths] = useState(LIFE_DATA_COLUMN_DEFAULTS);
   const hydratedPath = useRef<string | null>(null);
+  const filteredLifePoints = useMemo(() => record.points.filter(point => {
+    const matchesStatus = lifeFilter.status === "all" || (lifeFilter.status === "suspended" ? point.suspended : !point.suspended);
+    const query = lifeFilter.query.trim().toLowerCase();
+    return matchesStatus && (!query || String(point.time).toLowerCase().includes(query) || String(point.quantity).toLowerCase().includes(query));
+  }), [record.points, lifeFilter]);
 
   useEffect(() => {
     setSaveTarget(documentPath ?? null);
@@ -484,6 +490,13 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
             </div>
           </div>
 
+          <details className="weibull-table-filter">
+            <summary>Filter life data</summary>
+            <label>Find<input value={lifeFilter.query} onChange={event => setLifeFilter(current => ({ ...current, query: event.target.value }))} placeholder="Time or quantity"/></label>
+            <label>Status<select value={lifeFilter.status} onChange={event => setLifeFilter(current => ({ ...current, status: event.target.value }))}><option value="all">All</option><option value="failure">Failure</option><option value="suspended">Suspended</option></select></label>
+            <button type="button" onClick={() => setLifeFilter({ query: "", status: "all" })}>Clear</button>
+          </details>
+
           <div className="weibull-table-scroll">
             <table className="weibull-data-table">
               <colgroup>{lifeDataColumnWidths.map((width, index) => <col key={`life-data-col-${index}`} style={{ width }}/>)}</colgroup>
@@ -498,7 +511,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
                 >{label}</ResizableWeibullHeader>)}</tr>
               </thead>
               <tbody>
-                {record.points.map((point, index) => (
+                {filteredLifePoints.map((point, index) => (
                   <tr key={point.id} className={point.suspended ? "suspended" : ""}>
                     <td className="row-index">{index + 1}</td>
                     <td><input type="number" min="0" step="any" value={Number.isFinite(point.time) ? point.time : ""} onChange={event => updatePoint(point.id, { time: Number(event.target.value) })} aria-label={`Time for row ${index + 1}`}/></td>
@@ -512,7 +525,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
                     <td><button type="button" className="weibull-row-delete" onClick={() => removePoint(point.id)} aria-label={`Remove row ${index + 1}`}><Icons.trash/></button></td>
                   </tr>
                 ))}
-                {!record.points.length && <tr><td colSpan={5} className="weibull-table-empty">No life data yet. Add a row or load an example.</td></tr>}
+                {!filteredLifePoints.length && <tr><td colSpan={5} className="weibull-table-empty">{record.points.length ? "No life data matches this filter." : "No life data yet. Add a row or load an example."}</td></tr>}
               </tbody>
             </table>
           </div>

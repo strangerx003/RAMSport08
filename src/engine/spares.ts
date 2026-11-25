@@ -46,7 +46,8 @@ export const DEFAULT_SPARES_INPUTS: SparesInputs = {
   escalationRate: 2,
   horizonYears: 20,
   operatingHoursPerYear: 8760,
-  defaultServiceLevel: 0.95,
+  // A 2% maximum stock-out risk is the default provisioning criterion.
+  defaultServiceLevel: 0.98,
   defaultProtectionPeriodDays: 365,
   downtimeCostPerHour: 500,
 };
@@ -332,7 +333,7 @@ export function emptySpare(inputs: SparesInputs): SpareItem {
   };
 }
 
-/** Service level implied by the EN 50126 criticality of the function. */
+/** Suggested service level for an engineer who elects to use a stricter target. */
 export function recommendedServiceLevel(criticality: string) {
   if (/safety/i.test(criticality)) return 0.99;
   if (/mission/i.test(criticality)) return 0.98;
@@ -361,7 +362,12 @@ function itemResult(item: SpareItem, inputs: SparesInputs, selectedKey: LccPerio
 
   const poissonStock = poissonQuantile(targetServiceLevel, demandDuringProtection);
   const insuranceRecommended = Boolean(item.insurance) && /safety/i.test(item.criticality) && poissonStock === 0;
-  const recommendedSpares = Math.max(poissonStock, insuranceRecommended ? 1 : 0, Math.ceil(demandDuringLeadTime));
+  // Required stock is the smallest whole quantity for which the chance of
+  // demand exceeding stock during the selected protection period is within
+  // the user's risk limit. Pipeline stock is reported separately; it is not
+  // added to the recommended physical stock and therefore cannot obscure the
+  // stated risk result.
+  const recommendedSpares = Math.max(poissonStock, insuranceRecommended ? 1 : 0);
   const pipelineStock = Math.ceil(demandDuringLeadTime);
   const reorderPoint = poissonQuantile(targetServiceLevel, demandDuringLeadTime);
   const cycleServiceLevel = poissonCdf(recommendedSpares, demandDuringProtection);

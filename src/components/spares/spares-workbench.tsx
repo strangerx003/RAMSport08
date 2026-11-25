@@ -5,7 +5,6 @@ import {
   analyzeSpares,
   DEFAULT_SPARES_INPUTS,
   emptySpare,
-  recommendedServiceLevel,
   spareFromRegister,
   type SpareItem,
   type SpareItemResult,
@@ -42,8 +41,7 @@ function numberValue(value: string, minimum = 0) {
 }
 
 function itemFromRegister(asset: Asset, inputs: SparesInputs): SpareItem {
-  const item = spareFromRegister(asset, inputs);
-  return { ...item, serviceLevel: Math.max(item.serviceLevel, recommendedServiceLevel(item.criticality)) };
+  return spareFromRegister(asset, inputs);
 }
 
 export default function SparesWorkbench({ documentPath, onReportChange }: { documentPath?: string; onReportChange?: (rows: ExportRow[]) => void }) {
@@ -243,57 +241,28 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
       {analysis.ok && <ModuleKpis
         ariaLabel="Spare parts headline results"
         metrics={[
-          { symbol: "NPV", name: "Total life cycle cost", value: formatCurrency(analysis.totals.lccNpv), primary: true },
-          { symbol: "°C", name: "Undiscounted total", value: formatCurrency(analysis.totals.lccUndiscounted), primary: true },
-          { symbol: "SL", name: "Weighted service level", value: `${(analysis.totals.weightedServiceLevel * 100).toFixed(1)}%` },
+          { symbol: "S", name: "Required spares", value: String(Math.round(analysis.totals.recommendedSpares)), primary: true },
+          { symbol: "R", name: "Weighted stock-out risk", value: `${((1 - analysis.totals.weightedServiceLevel) * 100).toFixed(2)}%`, primary: true },
+          { symbol: "SL", name: "Service level achieved", value: `${(analysis.totals.weightedServiceLevel * 100).toFixed(2)}%` },
           { symbol: "Nf", name: "Annual failures", value: analysis.totals.annualFailures.toFixed(1), unit: "/yr" },
         ]}
       />}
       <header className="spares-toolbar">
-        <label className="spares-inline-field">Discount %
-          <select value={String(record.inputs.discountRate)} onChange={event => updateOptions({ discountRate: Number(event.target.value) })}>
-            <option value="3">3%</option>
-            <option value="4">4%</option>
-            <option value="5">5%</option>
-            <option value="7">7%</option>
-            <option value="10">10%</option>
-          </select>
-        </label>
-
-        <label className="spares-inline-field">Escalation %
-          <select value={String(record.inputs.escalationRate)} onChange={event => updateOptions({ escalationRate: Number(event.target.value) })}>
-            <option value="1">1%</option>
-            <option value="2">2%</option>
-            <option value="3">3%</option>
-            <option value="5">5%</option>
-          </select>
-        </label>
-
-        <label className="spares-inline-field">Horizon
-          <select value={periodKey} onChange={event => setPeriodKey(event.target.value as LccPeriodKey)}>
-            {PERIOD_OPTIONS.map(period => <option key={period.key} value={period.key}>{period.label}</option>)}
-          </select>
-        </label>
-
         <label className="spares-inline-field">Hours/yr
           <input type="number" min="0" step="1" value={String(record.inputs.operatingHoursPerYear)} onChange={event => updateOptions({ operatingHoursPerYear: numberValue(event.target.value) })} placeholder="e.g. 8760"/>
         </label>
 
-        <label className="spares-inline-field">Service level
-          <select value={String(record.inputs.defaultServiceLevel)} onChange={event => updateOptions({ defaultServiceLevel: Number(event.target.value) })}>
-            <option value="0.90">90%</option>
-            <option value="0.95">95%</option>
-            <option value="0.98">98%</option>
-            <option value="0.99">99%</option>
+        <label className="spares-inline-field">Max stock-out risk
+          <select value={String(Math.round((1 - record.inputs.defaultServiceLevel) * 100))} onChange={event => updateOptions({ defaultServiceLevel: 1 - Number(event.target.value) / 100 })}>
+            <option value="10">10%</option>
+            <option value="5">5%</option>
+            <option value="2">2%</option>
+            <option value="1">1%</option>
           </select>
         </label>
 
         <label className="spares-inline-field">Protection d
           <input type="number" min="1" step="1" value={String(record.inputs.defaultProtectionPeriodDays)} onChange={event => updateOptions({ defaultProtectionPeriodDays: numberValue(event.target.value, 1) })} placeholder="e.g. 365"/>
-        </label>
-
-        <label className="spares-inline-field">Downtime cost/h
-          <input type="number" min="0" step="100" value={String(record.inputs.downtimeCostPerHour)} onChange={event => updateOptions({ downtimeCostPerHour: numberValue(event.target.value) })} placeholder="e.g. 500"/>
         </label>
 
         <span className="spares-toolbar-spacer"/>
@@ -347,8 +316,8 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                   <th>MTTR (h)</th>
                   <th>Lead time (d)</th>
                   <th>Repair (d)</th>
-                  <th>Recommended</th>
-                  <th>Cycle SL</th>
+                  <th>Required stock</th>
+                  <th>Risk</th>
                   <th></th>
                 </tr>
               </thead>
@@ -367,10 +336,10 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                         <td><input type="number" min="0" step="0.1" value={String(item.mttr)} onChange={event => updateItem(item.id, { mttr: numberValue(event.target.value) })} aria-label={`MTTR for ${item.tag}`}/></td>
                         <td><input type="number" min="1" step="1" value={String(item.leadTimeDays)} onChange={event => updateItem(item.id, { leadTimeDays: numberValue(event.target.value, 1) })} aria-label={`Lead time for ${item.tag}`}/></td>
                         <td><input type="number" min="1" step="1" value={String(item.repairTurnaroundDays)} onChange={event => updateItem(item.id, { repairTurnaroundDays: numberValue(event.target.value, 1) })} aria-label={`Repair turnaround for ${item.tag}`}/></td>
-                        <td><input type="number" value={result ? String(Math.round(result.recommendedSpares)) : "0"} readOnly aria-label={`Recommended spares for ${item.tag}`}/></td>
+                        <td><input type="number" value={result ? String(Math.round(result.recommendedSpares)) : "0"} readOnly aria-label={`Required spare stock for ${item.tag}`}/></td>
                         <td>
                           <button type="button" className="spares-task-toggle" onClick={() => setExpanded(expanded === item.id ? null : item.id)} aria-expanded={expanded === item.id}>
-                            {result ? `${(result.cycleServiceLevel * 100).toFixed(1)}%` : "—"} {expanded === item.id ? "▾" : "▸"}
+                            {result ? `${(result.stockoutRisk * 100).toFixed(2)}%` : "—"} {expanded === item.id ? "▾" : "▸"}
                           </button>
                         </td>
                         <td><button type="button" className="spares-row-delete" onClick={() => removeItem(item.id)} aria-label={`Remove ${item.tag}`}><Icons.trash/></button></td>
@@ -387,8 +356,8 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                                 <label>Holding % / year
                                   <input type="number" min="0" step="1" value={String(item.holdingRate)} onChange={event => updateItem(item.id, { holdingRate: numberValue(event.target.value) })}/>
                                 </label>
-                                <label>Target service level
-                                  <input type="number" min="0.5" max="0.999" step="0.005" value={String(item.serviceLevel)} onChange={event => updateItem(item.id, { serviceLevel: Math.min(0.999, numberValue(event.target.value, 0.5)) })}/>
+                                <label>Maximum stock-out risk (%)
+                                  <input type="number" min="0.1" max="50" step="0.1" value={String((1 - item.serviceLevel) * 100)} onChange={event => updateItem(item.id, { serviceLevel: Math.max(0.5, Math.min(0.999, 1 - numberValue(event.target.value, 2) / 100)) })}/>
                                 </label>
                                 <label>Protection period (days)
                                   <input type="number" min="1" step="1" value={String(item.protectionPeriodDays)} onChange={event => updateItem(item.id, { protectionPeriodDays: numberValue(event.target.value, 1) })}/>

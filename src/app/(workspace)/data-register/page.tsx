@@ -24,7 +24,7 @@ const tableColumns: { key: ColumnKey; label: string; width?: number; computed?: 
   { key: "tag", label: "Component ID", width: 126 },
   { key: "description", label: "Description", width: 220 },
   { key: "system", label: "System", width: 116 },
-  { key: "qty", label: "Qty", width: 58 },
+  { key: "qty", label: "Qty", width: 76 },
   { key: "lambda", label: "Failure rate λ (1/h)", width: 114 },
   { key: "mttr", label: "MTTR (h)", width: 84 },
   { key: "mission", label: "Mission (h)", width: 92 },
@@ -301,7 +301,7 @@ export default function DataRegister() {
               if (column.key === "filler") return <td key="filler" className="filler" aria-hidden="true"/>;
               const raw = column.key in row ? String(row[column.key as keyof Asset]) : valueFor(row, column.key);
               const inputMode = ["lambda", "mttr"].includes(column.key) ? "decimal" : ["qty", "mission"].includes(column.key) ? "numeric" : undefined;
-              return <td key={column.key} className={`${column.computed ? "computed" : ""} ${column.key === "qty" || column.key === "mttr" || column.key === "mission" ? "num" : ""}`}>
+              return <td key={column.key} className={`${column.computed ? "computed" : ""} ${["qty", "lambda", "mttr", "mission", "availability"].includes(column.key) ? "num" : ""}`}>
                 {column.computed ? <span>{valueFor(row, column.key)}</span>
                   : column.key === "status" ? <select className={`register-state state-${raw.toLowerCase().replaceAll(" ", "-")}`} value={raw} onChange={event => update(rowIndex, "status", event.target.value)}><option>Draft</option><option>In review</option><option>Validated</option></select>
                   : <input value={raw} type="text" title={raw} onChange={event => update(rowIndex, column.key as keyof Asset, event.target.value)}/>

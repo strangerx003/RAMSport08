@@ -22,7 +22,7 @@ type Analysis = { probability: number; formula: string; topEvent: string; failur
 
 const EMPTY: DiagramState = { nodes: [], edges: [] };
 const EVENT_WIDTH = 196;
-const EVENT_HEIGHT = 108;
+const EVENT_HEIGHT = 154;
 const GATE_WIDTH = 54;
 const GATE_HEIGHT = 60;
 
@@ -263,7 +263,8 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
   function drop(event: ReactDragEvent<HTMLDivElement>) {
     event.preventDefault(); setDragOver(false);
     try {
-      const { id } = JSON.parse(event.dataTransfer.getData("application/x-ramsport")) as { id?: string };
+      const payload = event.dataTransfer.getData("application/x-ramsport") || event.dataTransfer.getData("text/plain");
+      const { id } = JSON.parse(payload) as { id?: string };
       const asset = assets.find(item => item.id === id);
       const rect = event.currentTarget.getBoundingClientRect();
       if (asset) addAsset(asset, { x: Math.max(12, ((event.clientX - rect.left) - pan.x) * 100 / zoom - EVENT_WIDTH / 2), y: Math.max(12, ((event.clientY - rect.top) - pan.y) * 100 / zoom - EVENT_HEIGHT / 2) });
@@ -622,11 +623,11 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
       <aside className="component-library">
         <div className="library-heading"><strong>Data Register</strong><button onClick={() => { void loadProjectRegister(documentPath).then(result => { setAssets(result.assets); setRegisterPath(result.registerPath); }); }} title="Refresh from Data Register">&#8635;</button></div>
         <label className="library-search"><Icons.search/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find component"/></label>
-        <div className="library-scroll">{filteredAssets.map(asset => <button className="library-card" key={asset.id} draggable onDragStart={event => { event.dataTransfer.effectAllowed = "copy"; event.dataTransfer.setData("application/x-ramsport", JSON.stringify({ id: asset.id })); }} onClick={() => addAsset(asset)}>
+        <div className="library-scroll">{filteredAssets.map(asset => <button className="library-card" key={asset.id} draggable onDragStart={event => { const payload = JSON.stringify({ id: asset.id }); event.dataTransfer.effectAllowed = "copy"; event.dataTransfer.setData("application/x-ramsport", payload); event.dataTransfer.setData("text/plain", payload); }} onClick={() => addAsset(asset)}>
           <strong>{asset.description}</strong><span className="lambda">λ: {asset.lambda.toExponential(2)} /h</span><span className="mtbf">MTBF: {asset.lambda ? Math.round(meanTimeBetweenFailures(asset.lambda)).toLocaleString() : "—"} h</span><span className="mttr">MTTR: {asset.mttr} h</span><small>{asset.tag}</small>
         </button>)}</div>
       </aside>
-      <div className={`workbench-canvas-wrap ${dragOver ? "drop-ready" : ""} ${panMode ? "pan-active" : ""}`} style={gridStyle} onPointerDown={startPan} onWheel={wheelZoom} onDragOver={event => { event.preventDefault(); setDragOver(true); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false); }} onDrop={drop}>
+      <div className={`workbench-canvas-wrap ${dragOver ? "drop-ready" : ""} ${panMode ? "pan-active" : ""}`} style={gridStyle} onPointerDown={startPan} onWheel={wheelZoom} onDragEnter={event => { event.preventDefault(); setDragOver(true); }} onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDragOver(true); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false); }} onDrop={drop}>
         {notice && <div className="workbench-notice" role="alert"><span>{notice}</span>{topLevelItems.length > 1 && <button type="button" className="notice-action" onClick={connectTopLevelItems}>Connect top-level items</button>}<button onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
         <div className="workbench-canvas" style={{ transform: `translate(${pan.x}px,${pan.y}px) scale(${zoom / 100})`, transformOrigin: "top left" }}>
           <svg className="connections">{edges.map((edge, index) => {

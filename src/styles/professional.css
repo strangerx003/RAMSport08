@@ -301,8 +301,8 @@ html,body,button,input,select{font-family:var(--ui-font)}body{font-size:var(--ui
 .rbd-workbench .library-card strong{max-width:145px;margin:0 0 7px;color:#173752;font-size:11.5px;font-weight:750;line-height:15px}
 .rbd-workbench .library-card span{font:700 9px/1.55 "Cascadia Mono",Consolas,monospace}
 .rbd-workbench .library-card small{position:absolute!important;top:9px!important;right:8px!important;max-width:72px;margin:0!important;color:#7d8e9d!important;font-size:6.5px!important;font-weight:500!important;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rbd-workbench .workbench-node.engineering-block{width:196px;height:108px;min-height:108px;border-color:#315d79;border-radius:3px;overflow:visible}
-.rbd-workbench .workbench-node.engineering-block>.part-number{height:32px;padding:8px 9px 7px;font-size:12px;font-weight:700}
+.rbd-workbench .workbench-node.engineering-block{width:220px;height:154px;min-height:154px;border-color:#315d79;border-radius:3px;overflow:hidden}
+.rbd-workbench .workbench-node.engineering-block>.part-number{height:34px;padding:8px 10px;font-size:13px;font-weight:700}
 .rbd-workbench .block-values{height:76px;padding:10px 10px 8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 7px;font-size:9px}
 .rbd-workbench .block-values span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rbd-workbench .block-values b{margin-right:4px;font-size:7.5px}
@@ -311,7 +311,15 @@ html,body,button,input,select{font-family:var(--ui-font)}body{font-size:var(--ui
 
 /* Legible engineering values on the RBD and FTA canvases. */
 .workbench-toolbar .wb-action{font-size:12px}.workbench-toolbar .wb-action svg{width:15px;height:15px}.workbench-toolbar .wb-action.history-action,.workbench-toolbar .wb-action.run,.workbench-toolbar .wb-action.clear,.workbench-toolbar .wb-action.reset,.workbench-toolbar .wb-action.straight,.workbench-toolbar .wb-action.elbow,.workbench-toolbar .wb-action.explain{background:#35556e!important;border:1px solid #35556e!important;color:#fff!important;box-shadow:none!important}.workbench-toolbar .wb-action:hover:not(:disabled){background:#28475f!important;border-color:#28475f!important;filter:none!important}.workbench-toolbar .wb-action.history-action.active{background:#eaf4f7!important;color:#08798c!important;border-color:#87bec7!important}
-.workbench-node.engineering-block .block-values{font-size:11px;line-height:1.3;font-weight:650}.workbench-node.engineering-block .block-values b{font-size:9px}.workbench-node.engineering-block .component-name{font-size:10px!important;line-height:14px;font-weight:650}.rbd-workbench .block-values{font-size:10.5px}.rbd-workbench .block-values b{font-size:8.5px}.rbd-workbench .library-card strong{font-size:13px;line-height:16px}.rbd-workbench .library-card span{font-size:10.5px}.rbd-workbench .library-card small{font-size:8px!important}
+.workbench-node.engineering-block .block-values{height:82px;padding:10px;font-size:12px;line-height:1.35;font-weight:650}.workbench-node.engineering-block .block-values b{font-size:11px}.workbench-node.engineering-block .component-name{position:static;font-size:11px!important;line-height:15px;font-weight:650}.rbd-workbench .block-values{font-size:12px}.rbd-workbench .block-values b{font-size:11px}.rbd-workbench .engineering-block .port{top:77px}.rbd-workbench .library-card strong{font-size:13px;line-height:16px}.rbd-workbench .library-card span{font-size:10.5px}.rbd-workbench .library-card small{font-size:8px!important}
+
+/* FTA events use the same readable three-band layout as RBD blocks. Gates and
+   calculated IEC symbols deliberately retain their own compact geometry. */
+.fta-standard .workbench-node.fta-event-node:not(.calculated-symbol){width:220px;min-height:154px;height:154px;overflow:hidden}
+.fta-standard .workbench-node.fta-event-node:not(.calculated-symbol)>.part-number{height:34px;padding:8px 10px;font-size:13px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fta-standard .workbench-node.fta-event-node:not(.calculated-symbol) .block-values{height:82px;padding:10px;font-size:12px;line-height:1.35}
+.fta-standard .workbench-node.fta-event-node:not(.calculated-symbol) .block-values b{font-size:11px}
+.fta-standard .workbench-node.fta-event-node:not(.calculated-symbol) .component-name{position:static;padding:6px 10px 7px;font-size:11px!important;line-height:15px}
 .fta-workbench .library-card strong{font-size:13px}.fta-workbench .library-card span{font-size:11px}.fta-standard .fta-event-node.calculated-symbol .fta-standard-event>strong{font-size:11px}.fta-standard .fta-event-node.calculated-symbol .fta-standard-event>small{font-size:10px!important}.fta-standard .fta-event-node.calculated-symbol .fta-standard-event text{font-size:13px}.workbench-notice{font-size:12px!important;line-height:1.45!important}.workbench-notice .notice-action{height:30px!important;font-size:11px!important}
 .app-dialog-backdrop{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:24px;background:rgba(7,18,31,.52);backdrop-filter:blur(3px);animation:appDialogFade .14s ease-out}
 @keyframes appDialogFade{from{opacity:0}to{opacity:1}}

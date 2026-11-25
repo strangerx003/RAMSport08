@@ -211,7 +211,8 @@
    data columns keep their capped sizes; it renders as plain row surface. */
 .register-table th.filler,
 .register-table td.filler { padding: 0; }
-.register-table td.num input { text-align: right; }
+.register-table td.num input,
+.register-table td.num.computed span { text-align: right; }
 .register-table td.computed span {
   color: #0b6b7c;
   font: 600 10px/1 Consolas, "SF Mono", monospace;

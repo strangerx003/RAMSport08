@@ -686,3 +686,11 @@ html[data-theme="dark"] .weibull-material-policy input{color:#e0c477}
 html[data-theme="dark"] .weibull-formula-grid>div{border-color:#1d2a3c}
 html[data-theme="dark"] .weibull-formula-grid b{color:#c3d1e0}
 html[data-theme="dark"] .weibull-formula-grid p{color:#8fa1b5}
+/* Compact, explicit filtering for the life-data grid. */
+.weibull-table-filter{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:6px 8px;border:1px solid var(--ds-line-strong);background:var(--ds-surface-muted);font-size:11px}
+.weibull-table-filter summary{cursor:pointer;color:var(--ds-ink);font-weight:700;white-space:nowrap}
+.weibull-table-filter[open] summary{margin-right:4px}
+.weibull-table-filter label{display:flex;align-items:center;gap:4px;color:var(--ds-ink-soft);font-size:10px;font-weight:650}
+.weibull-table-filter input,.weibull-table-filter select{height:28px;min-width:100px;padding:0 7px;border:1px solid var(--ds-line-strong);border-radius:4px;background:var(--ds-surface);color:var(--ds-ink);font:inherit}
+.weibull-table-filter button{height:28px;padding:0 9px;border:1px solid var(--ds-line-strong);border-radius:4px;background:var(--ds-surface);color:var(--ds-ink);font:inherit;font-weight:700;cursor:pointer}
+.weibull-table-filter button:hover{border-color:#0a98ad;color:#066c7d}

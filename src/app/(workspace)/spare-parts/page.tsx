@@ -12,13 +12,13 @@ const columns = [
   { key: "description", label: "Description", width: 30 },
   { key: "lambda", label: "λ (1/h)", width: 16 },
   { key: "mttr", label: "MTTR (h)", width: 16 },
-  { key: "recommendedSpares", label: "Recommended spares", width: 24 },
-  { key: "cycleServiceLevel", label: "Cycle SL", width: 14 },
+  { key: "recommendedSpares", label: "Required stock", width: 24 },
+  { key: "cycleServiceLevel", label: "Service level achieved", width: 18 },
 ];
 
 const explanation = [
   { topic: "IEC 61703 availability model", description: "MTBF, MTTR and availability calculations for repairable items. Failure rate λ in failures per operating hour.", formula: "A(t) = MTBF / (MTBF + MTTR)" },
-  { topic: "Poisson demand provisioning", description: "Recommended spares sized to reach the target cycle service level over the protection period. Uses Poisson or normal approximation depending on demand size.", formula: "P(X ≤ S) ≥ SL  where  X ~ Poisson(λ — Q — E)  and  S = recommendedSpares" },
+  { topic: "Risk-limited spare provisioning", description: "Required stock is the smallest whole quantity that keeps the chance of demand exceeding stock below the selected maximum risk during the protection period.", formula: "Choose S so that P(demand > S) ≤ maximum stock-out risk." },
   { topic: "Pipeline stock", description: "Spares held in the supply pipeline (lead time + repair turnaround) to cover demand during procurement and repair.", formula: "Pipeline = — — Q — (leadTimeDays — 24 + repairTurnaroundDays — 24)" },
   { topic: "Weighted service level", description: "Average cycle service level across all items, weighted by annual failure count. Higher weight on safety-critical items.", formula: "×(annualFailures_i — cycleServiceLevel_i) / — annualFailures_i" },
 ];
