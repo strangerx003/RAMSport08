@@ -13,6 +13,8 @@ import { AppDialogProvider } from "@/components/ui/app-dialog";
 import { Breadcrumb, BreadcrumbEllipsis, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import DashboardLayout from "@/components/watermelon/astrix-dashboard/dashboard-layout";
+import { DashboardNavigationProvider } from "@/components/watermelon/astrix-dashboard/components/astrix/navigation";
 
 type NavigationItem = { href?: string; label: string; icon: typeof Icons.grid; planned?: boolean };
 
@@ -203,61 +205,11 @@ export default function AppShell({ children, title, documentName, document, eyeb
     );
   });
 
-  return <AppDialogProvider><div className={`app-layout${hideHeader ? " no-page-header" : ""}${navCollapsed ? " nav-collapsed" : ""}`}>
-    <aside className="sidebar">
-      <div className="brand"><div className="brand-mark">R</div><div><strong>RAMSport</strong><span>Engineering Suite</span></div><button className="navigation-toggle" type="button" onClick={() => setNavCollapsed(value => !value)} aria-label={navCollapsed ? "Show navigation" : "Hide navigation"} title={navCollapsed ? "Show navigation" : "Hide navigation"}><Icons.chevron/></button></div>
-      <button className="sidebar-search command-search" onClick={() => setSearchOpen(value => !value)} aria-expanded={searchOpen}><Icons.search/><span>Search files and tools</span><kbd>Ctrl K</kbd></button>
-      {searchOpen && <section className="sidebar-command-panel" aria-label="Search files and tools">
-        <label><Icons.search/><input autoFocus value={navSearch} onChange={event => setNavSearch(event.target.value)} placeholder="Type to search…"/></label>
-        {navSearch.trim()
-          ? searchResults.map(item => { const ResultIcon = item.icon; return <Link href={item.href} key={item.label} onClick={() => { setSearchOpen(false); setNavSearch(""); }}><ResultIcon/><span>{item.label}</span></Link>; })
-          : <p>Start typing to find a tool or file.</p>}
-        {navSearch.trim() && searchResults.length === 0 && <p>No matching tools or files.</p>}
-      </section>}
-      <div className="workspace-label">TOOLS</div>
-      <nav>{navigation.map(item => {
-        const ItemIcon = item.icon;
-        if (!item.href) return <span key={item.label} className="nav-item planned" aria-disabled="true" title="Module under development"><ItemIcon/><span>{item.label}</span><b>Soon</b></span>;
-        const active = item.href === "/lcc" ? pathname.startsWith("/lcc") : pathname === item.href;
-        return <Link key={item.label} href={item.href} className={`${active ? "nav-item active" : "nav-item"}`} title={item.planned ? "Module under development" : undefined}><ItemIcon/><span>{item.label}</span>{item.planned && <b>Soon</b>}{active && <i/>}</Link>;
-      })}</nav>
-      <div className="sidebar-spacer"/>
-    </aside>
-    <main className="main-area">
-      <header className="topbar">
-        <Breadcrumb className="document-path">
-          <BreadcrumbList>{pathCrumbs}</BreadcrumbList>
-        </Breadcrumb>
-        <div className="topbar-account">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><button className="account-trigger" aria-label="Open account menu"><Avatar name={user} src={profile?.avatarUrl}/></button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="account-menu">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel><strong>{user}</strong><small>@{session.username}{isAdmin ? " — Administrator" : ""}</small></DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => router.push("/profile")}>Profile</DropdownMenuItem>
-                {isAdmin && <DropdownMenuItem onSelect={() => router.push("/admin")}>User administration</DropdownMenuItem>}
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator/>
-              <div className="appearance-block">
-                <span className="appearance-label">Appearance</span>
-                <div className="appearance-switch" role="group" aria-label="Colour theme">
-                  <button type="button" className="appearance-option" role="menuitemradio" aria-checked={!darkMode} aria-pressed={!darkMode} data-active={!darkMode} onClick={() => toggleDarkMode(false)} title="Use the light interface"><Icons.sun/><span>Light</span></button>
-                  <button type="button" className="appearance-option" role="menuitemradio" aria-checked={darkMode} aria-pressed={darkMode} data-active={darkMode} onClick={() => toggleDarkMode(true)} title="Use the dark interface"><Icons.moon/><span>Dark</span></button>
-                </div>
-              </div>
-              <DropdownMenuSeparator/>
-              <DropdownMenuItem onSelect={logout}>Log out</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
-      {!hideHeader && <section className="page-header"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1></div>
-        {/* Modules publish their headline figures into this slot, so the module
-            panel below always opens with its toolbar as the first row. */}
-        <div className="page-kpis" id="page-kpis"/>
-        {actions && <div className="page-actions">{actions}</div>}
-      </section>}
+  return <AppDialogProvider><DashboardNavigationProvider><DashboardLayout>
+    <div className={`ramsport-astrix-page${hideHeader ? " no-page-header" : ""}`}>
+      <header className="ramsport-astrix-path"><Breadcrumb className="document-path"><BreadcrumbList>{pathCrumbs}</BreadcrumbList></Breadcrumb></header>
+      {!hideHeader && <section className="page-header"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1></div><div className="page-kpis" id="page-kpis"/>{actions && <div className="page-actions">{actions}</div>}</section>}
       <div className="page-content">{children}</div>
-    </main>
-  </div></AppDialogProvider>;
+    </div>
+  </DashboardLayout></DashboardNavigationProvider></AppDialogProvider>;
 }

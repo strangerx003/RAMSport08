@@ -47,6 +47,7 @@ body:has(.astrix-dashboard) [data-slot="tooltip-content"] {
 }
 
 .astrix-dashboard.dark,
+html[data-theme="dark"] .astrix-dashboard,
 .dark .astrix-dashboard,
 .dark body:has(.astrix-dashboard) [data-slot="sidebar"][data-mobile="true"],
 .dark body:has(.astrix-dashboard) [data-slot="dropdown-menu-content"],

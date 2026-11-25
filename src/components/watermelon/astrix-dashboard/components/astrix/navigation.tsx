@@ -7,6 +7,8 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 
 type DashboardNavigation = {
   pathname: string;
@@ -22,11 +24,9 @@ export function DashboardNavigationProvider({
 }: {
   children: ReactNode;
 }) {
-  const [pathname, setPathname] = useState("/");
-  const value = useMemo(
-    () => ({ pathname, navigate: setPathname }),
-    [pathname],
-  );
+  const pathname = usePathname();
+  const router = useRouter();
+  const value = useMemo(() => ({ pathname, navigate: router.push }), [pathname, router]);
 
   return (
     <DashboardNavigationContext.Provider value={value}>
@@ -72,5 +72,5 @@ export function DashboardLink({
     navigate(href);
   }
 
-  return <a href={href} onClick={handleClick} {...props} />;
+  return <Link href={href} onClick={handleClick} {...props} />;
 }

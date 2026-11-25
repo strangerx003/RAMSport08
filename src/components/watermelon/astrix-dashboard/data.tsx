@@ -1,12 +1,5 @@
 import type { ComponentType, SVGProps } from "react";
-import {
-  ClassificationIcon,
-  ComplianceIcon,
-  HomeIcon,
-  IntegrationIcon,
-  ReportsIcon,
-  SettingsIcon,
-} from "./components/astrix/icons";
+import { BarChart3, Boxes, FileText, Network, ShieldCheck, Table2, Workflow } from "lucide-react";
 
 export type SvgIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -17,31 +10,26 @@ export type NavigationItem = {
   badge?: string;
 };
 
-export const currentUser = {
-  name: "Vansh Patel",
-  email: "vanshpatel@gmail.com",
-  avatar: "https://api.dicebear.com/10.x/notionists/svg",
-  initials: "VP",
-} as const;
+export const currentUser = { name: "RAMSport user", email: "Engineering workspace", avatar: "", initials: "R" } as const;
 
 export const notifications = [
   {
     id: "classification-ready",
-    title: "Classification complete",
-    description: "23 products were classified and are ready for review.",
-    time: "2 min ago",
+    title: "Workspace ready",
+    description: "Your RAMS modules and files are available.",
+    time: "Now",
   },
   {
     id: "hs-code-updated",
-    title: "HS code updated",
-    description: "HS 8471.30 was updated for your imported products.",
-    time: "1 hour ago",
+    title: "Document formats",
+    description: "RAMSport modules save to protected engineering files.",
+    time: "Today",
   },
   {
     id: "compliance-alert",
-    title: "Compliance alert",
-    description: "2 products need attention before export clearance.",
-    time: "Yesterday",
+    title: "Engineering workspace",
+    description: "Open a module to begin an analysis.",
+    time: "Today",
   },
 ] as const;
 
@@ -391,15 +379,11 @@ export const generatedReports: GeneratedReport[] = [
 ];
 
 export const workspaceNavigation: NavigationItem[] = [
-  { name: "Dashboard", href: "/", icon: HomeIcon },
-  {
-    name: "Classification",
-    href: "/classification",
-    icon: ClassificationIcon,
-    badge: String(classificationQueue.length),
-  },
-  { name: "Reports", href: "/reports", icon: ReportsIcon },
-  { name: "Integration", href: "/integration", icon: IntegrationIcon },
-  { name: "Compliance", href: "/compliance", icon: ComplianceIcon },
-  { name: "Settings", href: "/settings", icon: SettingsIcon },
+  { name: "Files", href: "/dashboard", icon: FileText },
+  { name: "Data Register", href: "/data-register", icon: Table2 },
+  { name: "RBD", href: "/rbd", icon: Network },
+  { name: "FTA", href: "/fta", icon: Workflow },
+  { name: "Weibull", href: "/weibull", icon: BarChart3 },
+  { name: "FMECA", href: "/fmeca", icon: ShieldCheck },
+  { name: "LCC", href: "/lcc", icon: Boxes },
 ];

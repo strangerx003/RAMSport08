@@ -1,4 +1,6 @@
 import { LogOut, Moon, Settings, Sun, User } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AstrixLogo } from "./logo";
 import { SidebarToggleIcon } from "./icons";
 import { DashboardLink, useDashboardNavigation } from "./navigation";
@@ -30,6 +32,9 @@ import {
   type NavigationItem,
 } from "../../data";
 import { cn } from "@/lib/utils";
+import { clearAccountSessionCache, getAccountSession } from "@/services/auth/session";
+
+type WorkspaceUser = { name: string; email: string; initials: string; avatar: string | null };
 
 const dropdownTriggerClassName =
   "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0";
@@ -82,13 +87,32 @@ function NavItem({ item }: { item: NavigationItem }) {
 export function DashboardSidebar() {
   const { toggleSidebar } = useSidebar();
   const { theme, toggleTheme } = useTheme();
+  const router = useRouter();
+  const [user, setUser] = useState<WorkspaceUser>({ name: currentUser.name, email: currentUser.email, initials: currentUser.initials, avatar: null });
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([getAccountSession(), fetch("/api/profile", { cache: "no-store" }).then(response => response.ok ? response.json() as Promise<{ displayName?: string; username?: string; avatarUrl?: string | null }> : null)])
+      .then(([session, profile]) => {
+        if (!active || !session) return;
+        const name = profile?.displayName || session.username;
+        setUser({ name, email: `@${profile?.username || session.username}`, initials: name.slice(0, 2).toUpperCase(), avatar: profile?.avatarUrl || null });
+      }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  async function logout() {
+    clearAccountSessionCache();
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    router.replace("/login");
+  }
 
   return (
     <Sidebar collapsible="icon" className="border-none">
       <SidebarHeader className="h-16 flex-row items-center justify-between px-3 transition-[padding] ease-linear group-data-[collapsible=icon]:px-4.25">
         <div className="flex min-w-0 items-center gap-2 overflow-hidden group-data-[collapsible=icon]:hidden">
           <AstrixLogo />
-          <span className="truncate text-xl font-medium">ASTRIX</span>
+          <span className="truncate text-xl font-medium">RAMSport</span>
         </div>
         <Button
           variant="ghost"
@@ -123,17 +147,17 @@ export function DashboardSidebar() {
               >
                 <Avatar className="size-10 after:border-[0.15625rem]">
                   <AvatarImage
-                    src={currentUser.avatar}
-                    alt={currentUser.name}
+                    src={user.avatar || undefined}
+                    alt={user.name}
                   />
-                  <AvatarFallback>{currentUser.initials}</AvatarFallback>
+                  <AvatarFallback>{user.initials}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1 text-left group-data-[collapsible=icon]:hidden">
                   <p className="truncate text-base font-semibold">
-                    {currentUser.name}
+                    {user.name}
                   </p>
                   <p className="truncate text-sm text-muted-foreground">
-                    {currentUser.email}
+                    {user.email}
                   </p>
                 </div>
               </DropdownMenuTrigger>
@@ -146,28 +170,28 @@ export function DashboardSidebar() {
                 <DropdownMenuGroup>
                   <DropdownMenuLabel className="font-normal">
                     <p className="font-medium text-foreground">
-                      {currentUser.name}
+                      {user.name}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {currentUser.email}
+                      {user.email}
                     </p>
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem>
                   <User />
-                  Profile Settings
+                  Profile
                 </DropdownMenuItem>
                 <DropdownMenuItem>
                   <Settings />
-                  Account Settings
+                  Workspace settings
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={toggleTheme}>
                   {theme === "dark" ? <Sun /> : <Moon />}
                   {theme === "dark" ? "Light mode" : "Dark mode"}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive">
+                <DropdownMenuItem variant="destructive" onClick={logout}>
                   <LogOut />
                   Log out
                 </DropdownMenuItem>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { X } from "lucide-react";
 import { BellIcon, CmdIcon, ImportProductIcon, SearchIcon } from "./icons";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -75,7 +76,7 @@ export function DashboardTopbar() {
               ref={mobileSearchInputRef}
               className="h-full p-0 px-1.5!"
               aria-label="Search"
-              placeholder="Search products, HS codes, classifications..."
+              placeholder="Search files, components and RAMS modules..."
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
             />
@@ -104,7 +105,7 @@ export function DashboardTopbar() {
                 ref={searchInputRef}
                 className="h-full p-0 px-1.5!"
                 aria-label="Search"
-                placeholder="Search products, HS codes, classifications..."
+                placeholder="Search files, components and RAMS modules..."
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
               />
@@ -181,10 +182,12 @@ export function DashboardTopbar() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <Button type="button" className="h-10 gap-3 pr-3 pl-3.5">
-              <span className="md:hidden">Import</span>
-              <span className="hidden md:inline">Import Product</span>
+            <Button type="button" className="h-10 gap-3 pr-3 pl-3.5" asChild>
+              <Link href="/dashboard">
+              <span className="md:hidden">Files</span>
+              <span className="hidden md:inline">Open Files</span>
               <ImportProductIcon className="size-5" />
+              </Link>
             </Button>
           </div>
         </>
