@@ -2,8 +2,8 @@ import type { DiagramEdge, DiagramNode } from "@/data/workspace";
 
 export type PortSide = "left" | "right" | "top" | "bottom";
 
-const BLOCK_WIDTH = 200;
-const BLOCK_HEIGHT = 136;
+const BLOCK_WIDTH = 196;
+const BLOCK_HEIGHT = 108;
 const GATE_WIDTH = 54;
 const GATE_HEIGHT = 48;
 
@@ -21,10 +21,8 @@ export function lockedPortPoint(node: DiagramNode, side: PortSide) {
 
 export function resolveRbdConnectionSides(from: DiagramNode, to: DiagramNode): { fromSide: PortSide; toSide: PortSide } {
   const fromSize = nodeSize(from), toSize = nodeSize(to);
-  const dx = (to.x + toSize.width / 2) - (from.x + fromSize.width / 2);
   const dy = (to.y + toSize.height / 2) - (from.y + fromSize.height / 2);
-  if (Math.abs(dx) >= Math.abs(dy) * .75) return dx >= 0 ? { fromSide: "right", toSide: "left" } : { fromSide: "left", toSide: "right" };
-  return { fromSide: "right", toSide: "right" };
+  return dy >= 0 ? { fromSide: "bottom", toSide: "top" } : { fromSide: "top", toSide: "bottom" };
 }
 
 /** Assigns missing ports once. Existing ports are never recalculated from block position. */
@@ -156,7 +154,8 @@ export function routeRbdConnection(nodes: DiagramNode[], edge: DiagramEdge) {
   const from = nodes.find(node => node.id === edge.from), to = nodes.find(node => node.id === edge.to);
   if (!from || !to) return { path: "", points: [] as Point[] };
   const automatic = resolveRbdConnectionSides(from, to);
-  const fromSide = edge.fromSide ?? automatic.fromSide, toSide = edge.toSide ?? automatic.toSide;
+  const fromSide = edge.fromSide === "top" || edge.fromSide === "bottom" ? edge.fromSide : automatic.fromSide;
+  const toSide = edge.toSide === "top" || edge.toSide === "bottom" ? edge.toSide : automatic.toSide;
   const start = lockedPortPoint(from, fromSide), end = lockedPortPoint(to, toSide);
   const startOutside = outsidePort(start, fromSide), endOutside = outsidePort(end, toSide);
   const obstacles = nodes.map(obstacle);
