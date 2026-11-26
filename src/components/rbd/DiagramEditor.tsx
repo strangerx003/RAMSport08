@@ -18,8 +18,8 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, Con
 type Mode = "rbd" | "fta";
 type GateType = "gate and" | "gate or" | "gate xor" | "gate not";
 const blankDiagram: DiagramState = { nodes: [], edges: [] };
-const BLOCK_WIDTH = 220;
-const BLOCK_HEIGHT = 154;
+const BLOCK_WIDTH = 200;
+const BLOCK_HEIGHT = 136;
 
 function engineeringNumber(value: number) {
   if (!Number.isFinite(value)) return "—";
