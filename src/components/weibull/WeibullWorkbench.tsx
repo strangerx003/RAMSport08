@@ -25,7 +25,7 @@ import type { ExportRow } from "@/components/reporting/ExportDialog";
 import WeibullPlot from "./WeibullPlot";
 
 const DEFAULT_MISSION_TIMES = [100, 500, 1000, 5000, 10000];
-const MATERIAL_COLUMN_DEFAULTS = [34, 154, 148, 62, 52, 94, 98, 84, 96, 34];
+const MATERIAL_COLUMN_DEFAULTS = [34, 154, 148, 62, 52, 94, 98, 84, 96, 118, 34];
 const LIFE_DATA_COLUMN_DEFAULTS = [30, 104, 68, 112, 32];
 const WEIBULL_COLUMN_MIN = 34;
 const WEIBULL_COLUMN_MAX = 360;
@@ -404,13 +404,13 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
                 </colgroup>
                 <thead>
                   <tr>
-                    {["Sr.", "Component (LRU)", "Material type", "η (yr)", "β", `FPMH @ ${material.horizonYears} yr`, `R(t) % @ ${material.horizonYears} yr`, "MTTF (yr)", "Replacement age (yr)", ""].map((label, index) => <ResizableWeibullHeader
+                    {["Sr.", "Component (LRU)", "Material type", "η (yr)", "β", `FPMH @ ${material.horizonYears} yr`, `R(t) % @ ${material.horizonYears} yr`, "MTTF (yr)", "Replacement age (yr)", "Reliability at replacement", ""].map((label, index) => <ResizableWeibullHeader
                       key={`material-heading-${index}`}
                       index={index}
                       width={materialColumnWidths[index]}
                       defaultWidth={MATERIAL_COLUMN_DEFAULTS[index]}
                       onResize={(column, width) => setMaterialColumnWidths(current => current.map((value, currentIndex) => currentIndex === column ? width : value))}
-                      className={index >= 5 && index <= 7 ? "weibull-col-calc" : index === 8 ? "weibull-col-policy" : undefined}
+                      className={index >= 5 && index <= 7 ? "weibull-col-calc" : index === 8 || index === 9 ? "weibull-col-policy" : undefined}
                       ariaLabel={label || "Remove"}
                     >{label}</ResizableWeibullHeader>)}
                   </tr>
@@ -431,13 +431,13 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
                       <td className="weibull-material-calc">{life.reliability.toFixed(4)}</td>
                       <td className="weibull-material-calc">{life.mtbfYears.toFixed(4)}</td>
                       <td className="weibull-material-policy">
-                        <input type="number" min="0.1" step="0.1" value={lru.replaceAt} onChange={event => updateLru(lru.id, { replaceAt: Math.max(0.1, Number(event.target.value) || 0.1) })} title="Planned age for scheduled replacement. The reliability shown below is the expected probability of survival at that age." aria-label={`Planned replacement age for row ${index + 1}`}/>
-                        <small>{Number.isFinite(life.reliabilityAtReplace) ? `Reliability at replacement: ${life.reliabilityAtReplace.toFixed(0)}%` : ""}</small>
+                        <input type="number" min="0.1" step="0.1" value={lru.replaceAt} onChange={event => updateLru(lru.id, { replaceAt: Math.max(0.1, Number(event.target.value) || 0.1) })} title="Planned age for scheduled replacement." aria-label={`Planned replacement age for row ${index + 1}`}/>
                       </td>
+                      <td className="weibull-material-policy weibull-replacement-reliability">{Number.isFinite(life.reliabilityAtReplace) ? `${life.reliabilityAtReplace.toFixed(0)}%` : "—"}</td>
                       <td><button type="button" className="weibull-row-delete" onClick={() => removeLru(lru.id)} aria-label={`Remove row ${index + 1}`}><Icons.trash/></button></td>
                     </tr>
                   ))}
-                  {!materialRows.length && <tr><td colSpan={10} className="weibull-table-empty">No LRUs yet. Add one or load the example table.</td></tr>}
+                  {!materialRows.length && <tr><td colSpan={11} className="weibull-table-empty">No LRUs yet. Add one or load the example table.</td></tr>}
                 </tbody>
               </table>
             </div>

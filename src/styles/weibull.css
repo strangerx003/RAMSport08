@@ -642,6 +642,7 @@ html[data-theme="dark"] .file-preview-icon.weibull{background:#102f3b;color:#5cc
 .weibull-material-policy input{color:#8a6414;font-weight:700;text-align:right;padding-right:6px}
 .weibull-material-policy input:hover{background:#fffaf0;border-color:#eadfbe}
 .weibull-material-policy small{display:block;margin-top:2px;padding-right:6px;color:#80651f;font-size:9px;font-weight:650;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.weibull-replacement-reliability{color:#80651f;font-size:11px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .weibull-row-delete{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:4px;background:transparent;color:#96a6b5;cursor:pointer}
 .weibull-row-delete:hover{background:#fbecee;color:#b23b47}
 .weibull-row-delete svg{width:12px;height:12px}
@@ -683,6 +684,7 @@ html[data-theme="dark"] .weibull-material-table thead th.weibull-col-policy{back
 html[data-theme="dark"] .weibull-material-calc{background:#13212f!important;color:#a9c4da}
 html[data-theme="dark"] .weibull-material-policy{background:#231f14!important}
 html[data-theme="dark"] .weibull-material-policy input{color:#e0c477}
+html[data-theme="dark"] .weibull-replacement-reliability{color:#e0c477}
 html[data-theme="dark"] .weibull-formula-grid>div{border-color:#1d2a3c}
 html[data-theme="dark"] .weibull-formula-grid b{color:#c3d1e0}
 html[data-theme="dark"] .weibull-formula-grid p{color:#8fa1b5}
