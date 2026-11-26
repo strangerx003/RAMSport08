@@ -250,14 +250,14 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
     const slot = index - 1;
     return { x: 300 + (slot % 2) * 260, y: 330 + Math.floor(slot / 2) * 175 };
   }
-  function addAsset(asset: Asset, position?: { x: number; y: number }) {
+  function addAsset(asset: Asset, position?: { x: number; y: number }, select = true) {
     remember();
     const id = Math.max(0, ...nodes.map(node => node.id)) + 1;
     // The first event of a new tree is the top event; everything added after it
     // is a basic event until the analyst places it under a gate.
     const type: EventType = nodes.some(node => !isGate(node)) ? "event basic" : "event top";
     setNodes(current => [...current, { id, ...(position ?? nextPosition()), type, title: asset.tag, subtitle: asset.description, assetId: asset.id }]);
-    setSelected(id); setSelectedEdge(null);
+    if (select) { setSelected(id); setSelectedEdge(null); } else { setSelected(0); setSelectedEdge(null); }
     invalidateAnalysis();
   }
   function drop(event: ReactDragEvent<HTMLDivElement>) {
@@ -267,7 +267,7 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
       const { id } = JSON.parse(payload) as { id?: string };
       const asset = assets.find(item => item.id === id);
       const rect = event.currentTarget.getBoundingClientRect();
-      if (asset) addAsset(asset, { x: Math.max(12, ((event.clientX - rect.left) - pan.x) * 100 / zoom - EVENT_WIDTH / 2), y: Math.max(12, ((event.clientY - rect.top) - pan.y) * 100 / zoom - EVENT_HEIGHT / 2) });
+      if (asset) addAsset(asset, { x: Math.max(12, ((event.clientX - rect.left) - pan.x) * 100 / zoom - EVENT_WIDTH / 2), y: Math.max(12, ((event.clientY - rect.top) - pan.y) * 100 / zoom - EVENT_HEIGHT / 2) }, false);
       else setNotice("That item is not available in the Data Register.");
     } catch { setNotice("The dropped item could not be added. Drag a component from the Data Register and try again."); }
   }

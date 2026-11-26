@@ -303,8 +303,8 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
   const saveName = saveTarget?.split("/").pop() || `Untitled ${mode.toUpperCase()}`;
 
   function selectOnly(id: number) { setSelected(id); setSelectedNodes(id ? [id] : []); setSelectedEdge(null); if (id && !analysis) setPaneOpen(true); }
-  function addAsset(asset: Asset, position = nextPosition()) { remember(); const id = Math.max(0, ...nodes.map(node => node.id)) + 1; setNodes(current => [...current, { id, ...position, type: mode === "rbd" ? "block" : "event basic", title: asset.tag, subtitle: asset.description, assetId: asset.id }]); selectOnly(id); invalidateAnalysis(); }
-  function addGroup(group: RbdGroup, position = nextPosition()) { remember(); const id = Math.max(0, ...nodes.map(node => node.id)) + 1; setNodes(current => [...current, { id, ...position, type: "group", title: group.tag, subtitle: group.name, groupId: group.id, failureRate: group.failureRate, mttr: group.mttr }]); selectOnly(id); invalidateAnalysis(); }
+  function addAsset(asset: Asset, position = nextPosition(), select = true) { remember(); const id = Math.max(0, ...nodes.map(node => node.id)) + 1; setNodes(current => [...current, { id, ...position, type: mode === "rbd" ? "block" : "event basic", title: asset.tag, subtitle: asset.description, assetId: asset.id }]); if (select) selectOnly(id); else { setSelected(0); setSelectedNodes([]); setSelectedEdge(null); } invalidateAnalysis(); }
+  function addGroup(group: RbdGroup, position = nextPosition(), select = true) { remember(); const id = Math.max(0, ...nodes.map(node => node.id)) + 1; setNodes(current => [...current, { id, ...position, type: "group", title: group.tag, subtitle: group.name, groupId: group.id, failureRate: group.failureRate, mttr: group.mttr }]); if (select) selectOnly(id); else { setSelected(0); setSelectedNodes([]); setSelectedEdge(null); } invalidateAnalysis(); }
   function drop(event: ReactDragEvent<HTMLDivElement>) {
     event.preventDefault(); setDragOver(false);
     try {
@@ -313,7 +313,7 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
       const asset = assets.find(item => item.id === id), group = groups.find(item => item.id === groupId);
       const rect = event.currentTarget.getBoundingClientRect();
       const position = { x: Math.max(12, ((event.clientX - rect.left) - pan.x) * 100 / zoom - BLOCK_WIDTH / 2), y: Math.max(12, ((event.clientY - rect.top) - pan.y) * 100 / zoom - BLOCK_HEIGHT / 2) };
-      if (asset) addAsset(asset, position); else if (mode === "rbd" && group) addGroup(group, position); else setNotice("That item is not available in the active component library.");
+      if (asset) addAsset(asset, position, false); else if (mode === "rbd" && group) addGroup(group, position, false); else setNotice("That item is not available in the active component library.");
     } catch { setNotice("The dropped item could not be added. Drag a component from the library and try again."); }
   }
 
