@@ -4,7 +4,6 @@ import { DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent, WheelEv
 import { canvasGridMetrics, DEFAULT_CANVAS_ZOOM, MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM, zoomCanvasAtPointer } from "@/engine/canvas-zoom";
 import { basicEventProbability, evaluateGate, gateFormula, type FtaGateType } from "@/engine/fta";
 import { componentAvailability, meanTimeBetweenFailures } from "@/engine/reliability";
-import { routeRbdConnection } from "@/engine/rbd-routing";
 import { Icons } from "@/lib/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { Asset, DiagramEdge, DiagramNode, DiagramState, REGISTER_UPDATED_EVENT, isDiagramState, readAssets, readDiagram, saveDiagram, starterAssets } from "@/data/workspace";
@@ -481,7 +480,16 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
   }
 
   function edgePoints(edge: DiagramEdge) {
-    return routeRbdConnection(nodes, { ...edge, fromSide: "top", toSide: "bottom" }).points;
+    const from = nodes.find(node => node.id === edge.from);
+    const to = nodes.find(node => node.id === edge.to);
+    if (!from || !to) return [];
+    // Fault-tree causes leave through the top dot and enter their parent's
+    // bottom dot, independently of the horizontal RBD routing rules.
+    const start = point(from, "top");
+    const end = point(to, "bottom");
+    if (Math.abs(start.x - end.x) < 1) return [start, end];
+    const middleY = (start.y + end.y) / 2;
+    return [start, { x: start.x, y: middleY }, { x: end.x, y: middleY }, end];
   }
 
   function edgeArrow(edge: DiagramEdge) {

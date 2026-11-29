@@ -521,7 +521,8 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
     return routeRbdConnection(nodes, edge).path;
   }
 
-  const blockPorts: PortSide[] = ["top", "bottom"];
+  // RBD blocks connect left-to-right; FTA is deliberately top-to-bottom.
+  const blockPorts: PortSide[] = mode === "rbd" ? ["left", "right"] : ["top", "bottom"];
   const grid = canvasGridMetrics(zoom, pan);
   const gridStyle = { "--grid-small": `${grid.small}px`, "--grid-large": `${grid.large}px`, "--grid-x": `${grid.x}px`, "--grid-y": `${grid.y}px` } as CSSProperties;
   const selectedMembers = nodes.filter(node => selectedNodes.includes(node.id));

@@ -21,18 +21,19 @@ export function lockedPortPoint(node: DiagramNode, side: PortSide) {
 
 export function resolveRbdConnectionSides(from: DiagramNode, to: DiagramNode): { fromSide: PortSide; toSide: PortSide } {
   const fromSize = nodeSize(from), toSize = nodeSize(to);
-  const dy = (to.y + toSize.height / 2) - (from.y + fromSize.height / 2);
-  return dy >= 0 ? { fromSide: "bottom", toSide: "top" } : { fromSide: "top", toSide: "bottom" };
+  const dx = (to.x + toSize.width / 2) - (from.x + fromSize.width / 2);
+  // RBD success paths attach to the horizontal centreline, including parallel
+  // branches that happen to be placed above or below one another.
+  return dx >= 0 ? { fromSide: "right", toSide: "left" } : { fromSide: "left", toSide: "right" };
 }
 
-/** Assigns missing ports once. Existing ports are never recalculated from block position. */
+/** Normalise saved RBD edges too, so older top/bottom connectors are repaired. */
 export function lockRbdConnectionPorts(nodes: DiagramNode[], edges: DiagramEdge[]): DiagramEdge[] {
   return edges.map(edge => {
-    if (edge.fromSide && edge.toSide) return edge;
     const from = nodes.find(node => node.id === edge.from), to = nodes.find(node => node.id === edge.to);
     if (!from || !to) return edge;
     const automatic = resolveRbdConnectionSides(from, to);
-    return { ...edge, fromSide: edge.fromSide ?? automatic.fromSide, toSide: edge.toSide ?? automatic.toSide };
+    return { ...edge, fromSide: automatic.fromSide, toSide: automatic.toSide };
   });
 }
 
@@ -154,8 +155,8 @@ export function routeRbdConnection(nodes: DiagramNode[], edge: DiagramEdge) {
   const from = nodes.find(node => node.id === edge.from), to = nodes.find(node => node.id === edge.to);
   if (!from || !to) return { path: "", points: [] as Point[] };
   const automatic = resolveRbdConnectionSides(from, to);
-  const fromSide = edge.fromSide === "top" || edge.fromSide === "bottom" ? edge.fromSide : automatic.fromSide;
-  const toSide = edge.toSide === "top" || edge.toSide === "bottom" ? edge.toSide : automatic.toSide;
+  const fromSide = edge.fromSide === "left" || edge.fromSide === "right" ? edge.fromSide : automatic.fromSide;
+  const toSide = edge.toSide === "left" || edge.toSide === "right" ? edge.toSide : automatic.toSide;
   const start = lockedPortPoint(from, fromSide), end = lockedPortPoint(to, toSide);
   const startOutside = outsidePort(start, fromSide), endOutside = outsidePort(end, toSide);
   const obstacles = nodes.map(obstacle);
