@@ -75,6 +75,14 @@ function separateOverlappingNodes(nodes: DiagramNode[], movingIds: number[]) {
   });
 }
 
+function blocksOverlap(nodes: DiagramNode[]) {
+  const blocks = nodes.filter(node => !isGate(node));
+  return blocks.some((first, index) => blocks.slice(index + 1).some(second =>
+    first.x < second.x + BLOCK_WIDTH + 12 && first.x + BLOCK_WIDTH + 12 > second.x
+    && first.y < second.y + BLOCK_HEIGHT + 42 && first.y + BLOCK_HEIGHT + 42 > second.y,
+  ));
+}
+
 export default function DiagramEditor({ mode, documentPath, onReportChange }: { mode: Mode; documentPath?: string; onReportChange?: (rows: DiagramReportRow[]) => void }) {
   const dialog = useAppDialog();
   const [nodes, setNodes] = useState<DiagramNode[]>([]);
@@ -101,6 +109,7 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
   const [saveTarget, setSaveTarget] = useState<string | null>(documentPath ?? null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [libraryWidth, setLibraryWidth] = useState(220);
   const [portDrag, setPortDrag] = useState<{ from: number; side: PortSide; start: { x: number; y: number }; current: { x: number; y: number } } | null>(null);
   const [pendingGate, setPendingGate] = useState<{ from: number; to: number } | null>(null);
   const [gateMenu, setGateMenu] = useState<{ nodeId: number; x: number; y: number } | null>(null);
@@ -113,6 +122,7 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
   const undoStack = useRef<DiagramState[]>([]);
   const redoStack = useRef<DiagramState[]>([]);
   const latest = useRef<DiagramState>(blankDiagram);
+  const libraryDragInProgress = useRef(false);
 
   useEffect(() => {
     setSaveTarget(documentPath ?? null);
@@ -303,8 +313,34 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
   const saveName = saveTarget?.split("/").pop() || `Untitled ${mode.toUpperCase()}`;
 
   function selectOnly(id: number) { setSelected(id); setSelectedNodes(id ? [id] : []); setSelectedEdge(null); if (id && !analysis) setPaneOpen(true); }
-  function addAsset(asset: Asset, position = nextPosition(), select = true) { remember(); const id = Math.max(0, ...nodes.map(node => node.id)) + 1; setNodes(current => [...current, { id, ...position, type: mode === "rbd" ? "block" : "event basic", title: asset.tag, subtitle: asset.description, assetId: asset.id }]); if (select) selectOnly(id); else { setSelected(0); setSelectedNodes([]); setSelectedEdge(null); } invalidateAnalysis(); }
-  function addGroup(group: RbdGroup, position = nextPosition(), select = true) { remember(); const id = Math.max(0, ...nodes.map(node => node.id)) + 1; setNodes(current => [...current, { id, ...position, type: "group", title: group.tag, subtitle: group.name, groupId: group.id, failureRate: group.failureRate, mttr: group.mttr }]); if (select) selectOnly(id); else { setSelected(0); setSelectedNodes([]); setSelectedEdge(null); } invalidateAnalysis(); }
+  function addAsset(asset: Asset, position = nextPosition(), select = true) { remember(); const id = Math.max(0, ...nodes.map(node => node.id)) + 1; setNodes(current => separateOverlappingNodes([...current, { id, ...position, type: mode === "rbd" ? "block" : "event basic", title: asset.tag, subtitle: asset.description, assetId: asset.id }], [id])); if (select) selectOnly(id); else { setSelected(0); setSelectedNodes([]); setSelectedEdge(null); } invalidateAnalysis(); }
+  function addGroup(group: RbdGroup, position = nextPosition(), select = true) { remember(); const id = Math.max(0, ...nodes.map(node => node.id)) + 1; setNodes(current => separateOverlappingNodes([...current, { id, ...position, type: "group", title: group.tag, subtitle: group.name, groupId: group.id, failureRate: group.failureRate, mttr: group.mttr }], [id])); if (select) selectOnly(id); else { setSelected(0); setSelectedNodes([]); setSelectedEdge(null); } invalidateAnalysis(); }
+  function beginLibraryDrag(event: ReactDragEvent<HTMLButtonElement>, payload: object, label: string) {
+    libraryDragInProgress.current = true;
+    event.dataTransfer.effectAllowed = "copy";
+    const data = JSON.stringify(payload);
+    event.dataTransfer.setData("application/x-ramsport", data);
+    event.dataTransfer.setData("text/plain", data);
+    // Browsers can otherwise snapshot the transformed workbench as the drag
+    // image, which looks like the whole UI has shifted across the worksheet.
+    const preview = document.createElement("div");
+    preview.textContent = label;
+    preview.style.cssText = "position:fixed;left:-10000px;top:-10000px;width:156px;padding:9px 11px;border:1px solid #16678d;border-left:4px solid #126496;border-radius:6px;background:#fff;color:#173752;font:700 11px Segoe UI,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none";
+    document.body.append(preview);
+    event.dataTransfer.setDragImage(preview, 16, 16);
+    window.setTimeout(() => preview.remove(), 0);
+  }
+  // Keep the drag flag briefly after dragend. Browsers may dispatch the source
+  // button's click after a successful drop; without this guard it adds a second,
+  // selected component even though the dropped component is deliberately idle.
+  function endLibraryDrag() { window.setTimeout(() => { libraryDragInProgress.current = false; }, 180); }
+  function resizeLibrary(event: ReactPointerEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    const startX = event.clientX, startWidth = libraryWidth;
+    const move = (pointer: PointerEvent) => setLibraryWidth(Math.min(420, Math.max(180, startWidth + pointer.clientX - startX)));
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  }
   function drop(event: ReactDragEvent<HTMLDivElement>) {
     event.preventDefault(); setDragOver(false);
     try {
@@ -331,10 +367,13 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
     setGateMenu(null); setGroupMenu(null); invalidateAnalysis();
     const original = new Map(nodes.filter(item => movingIds.includes(item.id)).map(item => [item.id, { x: item.x, y: item.y }]));
     const start = { x: event.clientX, y: event.clientY };
-    const move = (pointer: PointerEvent) => setNodes(current => current.map(item => {
-      const initial = original.get(item.id); if (!initial) return item;
-      return { ...item, x: Math.max(12, initial.x + (pointer.clientX - start.x) * 100 / zoom), y: Math.max(12, initial.y + (pointer.clientY - start.y) * 100 / zoom) };
-    }));
+    const move = (pointer: PointerEvent) => setNodes(current => {
+      const candidate = current.map(item => {
+        const initial = original.get(item.id); if (!initial) return item;
+        return { ...item, x: Math.max(12, initial.x + (pointer.clientX - start.x) * 100 / zoom), y: Math.max(12, initial.y + (pointer.clientY - start.y) * 100 / zoom) };
+      });
+      return blocksOverlap(candidate) ? current : candidate;
+    });
     const up = () => { setNodes(current => separateOverlappingNodes(current, movingIds)); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   }
@@ -526,8 +565,10 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
   const grid = canvasGridMetrics(zoom, pan);
   const gridStyle = { "--grid-small": `${grid.small}px`, "--grid-large": `${grid.large}px`, "--grid-x": `${grid.x}px`, "--grid-y": `${grid.y}px` } as CSSProperties;
   const selectedMembers = nodes.filter(node => selectedNodes.includes(node.id));
-  const persistentSelection = selectedMembers.length > 1 ? { left: Math.min(...selectedMembers.map(node => node.x)) - 16, top: Math.min(...selectedMembers.map(node => node.y)) - 28, right: Math.max(...selectedMembers.map(node => node.x + BLOCK_WIDTH)) + 16, bottom: Math.max(...selectedMembers.map(node => node.y + BLOCK_HEIGHT)) + 16 } : null;
-  return <section className={`workbench ${mode}-workbench`} onClick={() => { setGateMenu(null); setGroupMenu(null); }}>
+  // Component labels are positioned beneath the block. Include that label band
+  // in the group outline so a multi-selection reads as one complete component.
+  const persistentSelection = selectedMembers.length > 1 ? { left: Math.min(...selectedMembers.map(node => node.x)) - 16, top: Math.min(...selectedMembers.map(node => node.y)) - 28, right: Math.max(...selectedMembers.map(node => node.x + BLOCK_WIDTH)) + 16, bottom: Math.max(...selectedMembers.map(node => node.y + BLOCK_HEIGHT + 42)) + 16 } : null;
+  return <section className={`workbench ${mode}-workbench`} style={{ "--component-library-width": `${libraryWidth}px` } as CSSProperties} onClick={() => { setGateMenu(null); setGroupMenu(null); }}>
     {analysis && <ModuleKpis
       ariaLabel="Reliability block diagram calculation results"
       metrics={[
@@ -539,7 +580,7 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
       action={<button type="button" className="header-kpis-action" onClick={() => setExplanationVisible(true)}>Explanation</button>}
     />}
     <header className="workbench-toolbar">
-      <button className={`wb-action history-action ${panMode ? "active" : ""}`} onClick={() => setPanMode(value => !value)} title="Pan the diagram"><Icons.pan/>Pan</button>
+      <button className={`wb-action history-action ${panMode ? "active" : ""}`} aria-pressed={panMode} onClick={() => setPanMode(value => !value)} title={panMode ? "Pan mode is on — click to return to selection" : "Turn on pan mode"}><Icons.pan/>Pan</button>
       <button className="wb-action history-action save-action" onClick={() => void saveNow()} disabled={saving} title={saveTarget ? `Save to ${saveTarget}` : "Save — choose a workspace location"}><Icons.save/>{saving ? "Saving…" : "Save"}</button>
       <button className="wb-action history-action" onClick={undo} title="Undo (Ctrl+Z)"><Icons.undo/>Undo</button><button className="wb-action history-action" onClick={redo} title="Redo (Ctrl+Y)"><Icons.redo/>Redo</button><span className="wb-separator"/>
       <button className="wb-action run" onClick={runAnalysis} disabled={calculating}>{calculating ? <Spinner/> : <Icons.play/>}{calculating ? "Calculating…" : "Calculate"}</button><button className="wb-action clear" onClick={() => void clearDiagram()}>Clear</button>
@@ -551,10 +592,11 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
         <div className="library-heading"><strong>Components</strong><button onClick={() => { void loadProjectRegister(documentPath).then(result => { setAssets(result.assets); setRegisterPath(result.registerPath); }); void readRbdGroups(documentPath).then(setGroups); }} title="Refresh component library">↻</button></div>
         <label className="library-search"><Icons.search/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find component or group"/></label>
         <div className="library-scroll">
-          {mode === "rbd" && groups.length > 0 && <section className="group-library"><div className="library-section-title"><strong>Reusable groups</strong><span>{groups.length}</span></div><div className="group-library-scroll">{filteredGroups.map(group => <button className="library-card group-card" key={group.id} draggable onDragStart={event => { const payload = JSON.stringify({ groupId: group.id }); event.dataTransfer.effectAllowed = "copy"; event.dataTransfer.setData("application/x-ramsport", payload); event.dataTransfer.setData("text/plain", payload); }} onClick={() => addGroup(group)}><strong>{group.name}</strong><span className="lambda">λ: {group.failureRate.toExponential(2)} /h</span><span className="mtbf">MTBF: {Number.isFinite(group.mtbf) ? Math.round(group.mtbf).toLocaleString() : "∞"} h</span><span className="mttr">MTTR: {group.mttr.toFixed(2)} h</span><small>{group.tag} · {group.memberCount} blocks</small></button>)}</div></section>}
+          {mode === "rbd" && groups.length > 0 && <section className="group-library"><div className="library-section-title"><strong>Reusable groups</strong><span>{groups.length}</span></div><div className="group-library-scroll">{filteredGroups.map(group => <button className="library-card group-card" key={group.id} draggable onDragStart={event => beginLibraryDrag(event, { groupId: group.id }, group.name)} onDragEnd={endLibraryDrag} onClick={() => { if (!libraryDragInProgress.current) addGroup(group); }}><strong>{group.name}</strong><span className="lambda">λ: {group.failureRate.toExponential(2)} /h</span><span className="mtbf">MTBF: {Number.isFinite(group.mtbf) ? Math.round(group.mtbf).toLocaleString() : "∞"} h</span><span className="mttr">MTTR: {group.mttr.toFixed(2)} h</span><small>{group.tag} · {group.memberCount} blocks</small></button>)}</div></section>}
           <div className="library-section-title asset-section-title"><strong>Data Register</strong><span>{filteredAssets.length}</span></div>
-          {filteredAssets.map(asset => <button className="library-card" key={asset.id} draggable onDragStart={event => { const payload = JSON.stringify({ id: asset.id }); event.dataTransfer.effectAllowed = "copy"; event.dataTransfer.setData("application/x-ramsport", payload); event.dataTransfer.setData("text/plain", payload); }} onClick={() => addAsset(asset)}><strong>{asset.description}</strong><span className="lambda">λ: {asset.lambda.toExponential(2)} /h</span><span className="mtbf">MTBF: {asset.lambda ? Math.round(meanTimeBetweenFailures(asset.lambda)).toLocaleString() : "∞"} h</span><span className="mttr">MTTR: {asset.mttr} h</span><small>{asset.tag}</small></button>)}
+          {filteredAssets.map(asset => <button className="library-card" key={asset.id} draggable onDragStart={event => beginLibraryDrag(event, { id: asset.id }, asset.description)} onDragEnd={endLibraryDrag} onClick={() => { if (!libraryDragInProgress.current) addAsset(asset); }}><strong>{asset.description}</strong><span className="lambda">λ: {asset.lambda.toExponential(2)} /h</span><span className="mtbf">MTBF: {asset.lambda ? Math.round(meanTimeBetweenFailures(asset.lambda)).toLocaleString() : "∞"} h</span><span className="mttr">MTTR: {asset.mttr} h</span><small>{asset.tag}</small></button>)}
         </div>
+        <button className="library-resizer" type="button" aria-label="Resize component library" title="Drag to resize component library" onPointerDown={resizeLibrary}/>
       </aside>
       <div className={`workbench-canvas-wrap ${dragOver ? "drop-ready" : ""} ${panMode ? "pan-active" : ""}`} style={gridStyle} onPointerDown={startCanvasInteraction} onContextMenu={event => { if (mode === "rbd" && selectedNodes.length >= 2) setGroupMenu({ x: event.clientX, y: event.clientY }); }} onWheel={wheelZoom} onDragEnter={event => { event.preventDefault(); setDragOver(true); }} onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDragOver(true); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false); }} onDrop={drop}>
         {notice && <div className="workbench-notice" role="alert"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
@@ -572,7 +614,7 @@ export default function DiagramEditor({ mode, documentPath, onReportChange }: { 
             className="selection-marquee"
             style={{ left: selectionBox.x, top: selectionBox.y, width: selectionBox.width, height: selectionBox.height }}
           />}
-          {persistentSelection && <div className="selection-region" style={{ left: persistentSelection.left, top: persistentSelection.top, width: persistentSelection.right - persistentSelection.left, height: persistentSelection.bottom - persistentSelection.top }}><b>{groupName || `${selectedMembers.length} blocks selected`}</b></div>}
+          {persistentSelection && <div className="selection-region" style={{ left: persistentSelection.left, top: persistentSelection.top, width: persistentSelection.right - persistentSelection.left, height: persistentSelection.bottom - persistentSelection.top }}><b>{groupName || `${selectedMembers.length} blocks selected`}<button type="button" onPointerDown={event => event.stopPropagation()} onClick={openGroupDialog}>Name group</button></b></div>}
         </div>
         <footer className="workbench-status zoom-only" aria-label="Canvas zoom"><div className="zoom-control"><button onClick={() => setZoom(Math.max(MIN_CANVAS_ZOOM, zoom - 10))}>−</button><input aria-label="Zoom level" type="range" min={MIN_CANVAS_ZOOM} max={MAX_CANVAS_ZOOM} step="10" value={zoom} onChange={event => setZoom(Number(event.target.value))}/><button onClick={() => setZoom(Math.min(MAX_CANVAS_ZOOM, zoom + 10))}>+</button><b>{zoom}%</b></div></footer>
       </div>

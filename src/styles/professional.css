@@ -325,6 +325,16 @@ html,body,button,input,select{font-family:var(--ui-font)}body{font-size:var(--ui
 .fta-standard .workbench-node.fta-event-node:not(.calculated-symbol) .block-values b{font-size:10px}
 .fta-standard .fta-event-node:not(.calculated-symbol) .component-name{position:absolute;left:-4px;right:-4px;top:114px;padding:0;border:0;font-size:10px!important;line-height:14px}
 .fta-workbench .library-card strong{font-size:13px}.fta-workbench .library-card span{font-size:11px}.fta-standard .fta-event-node.calculated-symbol .fta-standard-event>strong{font-size:9px}.fta-standard .fta-event-node.calculated-symbol .fta-standard-event>small{font-size:8px!important}.fta-standard .fta-event-node.calculated-symbol .fta-standard-event text{font-size:10px}.workbench-notice{font-size:12px!important;line-height:1.45!important}.workbench-notice .notice-action{height:30px!important;font-size:11px!important}
+
+/* Data-register blocks in both left panes match the compact engineering cards
+   used in the RBD and FTA references: a blue rail, compact type, and a
+   reserved corner for the component reference. */
+.rbd-workbench .library-scroll,.fta-workbench .library-scroll{padding:7px 9px 14px}
+.rbd-workbench .library-card,.fta-workbench .library-card{height:96px;min-height:96px;margin:0 0 8px;padding:12px 10px 8px;border:1px solid #c0ccd7;border-left:4px solid #126496;border-radius:7px;background:#fff;box-shadow:0 1px 3px rgba(17,45,73,.08)}
+.rbd-workbench .library-card strong,.fta-workbench .library-card strong{max-width:148px;margin:0 0 6px;color:#163552;font-size:11px;line-height:15px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbd-workbench .library-card span,.fta-workbench .library-card span{font:700 9px/1.48 Consolas,"Cascadia Mono",monospace}
+.rbd-workbench .library-card small,.fta-workbench .library-card small{position:absolute!important;top:9px!important;right:8px!important;max-width:75px;margin:0!important;color:#7c8c9b!important;font-size:7px!important;font-weight:500!important;line-height:1.15!important;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbd-workbench .library-card:hover,.fta-workbench .library-card:hover{border-color:#079caf;border-left-color:#079caf;background:#fbfeff;box-shadow:0 2px 7px rgba(10,111,133,.15)}
 .app-dialog-backdrop{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:24px;background:rgba(7,18,31,.52);backdrop-filter:blur(3px);animation:appDialogFade .14s ease-out}
 @keyframes appDialogFade{from{opacity:0}to{opacity:1}}
 .app-dialog{width:min(470px,100%);max-height:calc(100vh - 48px);overflow:auto;border:1px solid #cbd7e2;border-radius:12px;background:#fff;color:#20384f;box-shadow:0 32px 90px rgba(6,24,40,.38);text-align:left}

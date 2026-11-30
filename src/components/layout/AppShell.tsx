@@ -25,7 +25,8 @@ const nav: NavigationItem[] = [
   { href: "/weibull", label: "Weibull Analysis", icon: Icons.weibull },
   { href: "/mil-std-217f", label: "MIL-STD-217F", icon: Icons.chip },
   { href: "/fmeca", label: "FMECA", icon: Icons.matrix },
-  { href: "/lcc", label: "LCC", icon: Icons.grid },
+  { href: "/lcc-pm", label: "LCC-PM", icon: Icons.grid },
+  { href: "/lcc-cm", label: "LCC-CM", icon: Icons.grid },
   { href: "/spare-parts", label: "Spare Parts Analysis", icon: Icons.grid },
   { href: "/rcil", label: "RCIL", icon: Icons.table, planned: true },
   { href: "/scil", label: "SCIL", icon: Icons.table, planned: true },
@@ -212,6 +213,7 @@ export default function AppShell({ children, title, documentName, document, eyeb
   return <AppDialogProvider><div className={`app-layout${hideHeader ? " no-page-header" : ""}${navCollapsed ? " nav-collapsed" : ""}`}>
     <aside className="sidebar">
       <div className="brand"><BrandLogo className="brand-logo-mark"/><div><strong>RAMSport</strong><span>Engineering Suite</span></div><button className="navigation-toggle" type="button" onClick={() => setNavCollapsed(value => !value)} aria-label={navCollapsed ? "Expand navigation" : "Compact navigation"} aria-expanded={!navCollapsed} title={navCollapsed ? "Expand navigation" : "Compact navigation"}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d={navCollapsed ? "m13 9 3 3-3 3" : "m17 9-3 3 3 3"}/></svg></button></div>
+      <Link className="new-workspace-button" href="/dashboard"><Icons.plus/><span>New workspace</span></Link>
       <button className="sidebar-search command-search" onClick={() => setSearchOpen(value => !value)} aria-expanded={searchOpen}><Icons.search/><span>Search files and tools</span><kbd>Ctrl K</kbd></button>
       {searchOpen && <section className="sidebar-command-panel" aria-label="Search files and tools">
         <label><Icons.search/><input autoFocus value={navSearch} onChange={event => setNavSearch(event.target.value)} placeholder="Type to search…"/></label>
@@ -220,7 +222,7 @@ export default function AppShell({ children, title, documentName, document, eyeb
           : <p>Start typing to find a tool or file.</p>}
         {navSearch.trim() && searchResults.length === 0 && <p>No matching tools or files.</p>}
       </section>}
-      <div className="workspace-label">TOOLS</div>
+      <div className="workspace-label">ENGINEERING WORKSPACE</div>
       <nav>{navigation.map(item => {
         const ItemIcon = item.icon;
         if (!item.href) return <span key={item.label} className="nav-item planned" aria-disabled="true" title="Module under development"><ItemIcon/><span>{item.label}</span><b>Soon</b></span>;

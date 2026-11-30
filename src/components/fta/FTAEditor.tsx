@@ -89,6 +89,7 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
   const [saveTarget, setSaveTarget] = useState<string | null>(documentPath ?? null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [libraryWidth, setLibraryWidth] = useState(220);
   const [analysis, setAnalysis] = useState<Analysis>(null);
   const [calculating, setCalculating] = useState(false);
   const [resultVisible, setResultVisible] = useState(false);
@@ -104,6 +105,7 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
   const undoStack = useRef<DiagramState[]>([]);
   const redoStack = useRef<DiagramState[]>([]);
   const latest = useRef<DiagramState>(EMPTY);
+  const libraryDragInProgress = useRef(false);
 
   useEffect(() => {
     setSaveTarget(documentPath ?? null);
@@ -237,6 +239,28 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
   function invalidateAnalysis() { setAnalysis(null); setResultVisible(false); }
 
   function nodeSize(node: DiagramNode) { return isGate(node) ? { width: GATE_WIDTH, height: GATE_HEIGHT } : { width: EVENT_WIDTH, height: EVENT_HEIGHT }; }
+  function blocksOverlap(nodes: DiagramNode[]) {
+    return nodes.some((first, index) => nodes.slice(index + 1).some(second => {
+      const firstSize = nodeSize(first), secondSize = nodeSize(second);
+      const firstHeight = firstSize.height + (isGate(first) ? 0 : 42), secondHeight = secondSize.height + (isGate(second) ? 0 : 42);
+      return first.x < second.x + secondSize.width + 12 && first.x + firstSize.width + 12 > second.x
+        && first.y < second.y + secondHeight + 12 && first.y + firstHeight + 12 > second.y;
+    }));
+  }
+  function separateOverlappingNode(nodes: DiagramNode[], id: number) {
+    const moving = nodes.find(node => node.id === id);
+    if (!moving) return nodes;
+    const size = nodeSize(moving);
+    let candidate = { ...moving };
+    const overlaps = (other: DiagramNode) => {
+      if (other.id === id) return false;
+      const otherSize = nodeSize(other);
+      return candidate.x < other.x + otherSize.width + 12 && candidate.x + size.width + 12 > other.x
+        && candidate.y < other.y + otherSize.height + (isGate(other) ? 12 : 54) && candidate.y + size.height + (isGate(candidate) ? 12 : 54) > other.y;
+    };
+    while (nodes.some(overlaps)) candidate = { ...candidate, y: candidate.y + size.height + 54 };
+    return nodes.map(node => node.id === id ? candidate : node);
+  }
   function point(node: DiagramNode, side: PortSide) {
     const size = nodeSize(node);
     return { x: node.x + size.width / 2, y: side === "top" ? node.y : node.y + size.height };
@@ -255,9 +279,32 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
     // The first event of a new tree is the top event; everything added after it
     // is a basic event until the analyst places it under a gate.
     const type: EventType = nodes.some(node => !isGate(node)) ? "event basic" : "event top";
-    setNodes(current => [...current, { id, ...(position ?? nextPosition()), type, title: asset.tag, subtitle: asset.description, assetId: asset.id }]);
+    setNodes(current => separateOverlappingNode([...current, { id, ...(position ?? nextPosition()), type, title: asset.tag, subtitle: asset.description, assetId: asset.id }], id));
     if (select) { setSelected(id); setSelectedEdge(null); } else { setSelected(0); setSelectedEdge(null); }
     invalidateAnalysis();
+  }
+  function beginLibraryDrag(event: ReactDragEvent<HTMLButtonElement>, asset: Asset) {
+    libraryDragInProgress.current = true;
+    const payload = JSON.stringify({ id: asset.id });
+    event.dataTransfer.effectAllowed = "copy";
+    event.dataTransfer.setData("application/x-ramsport", payload);
+    event.dataTransfer.setData("text/plain", payload);
+    const preview = document.createElement("div");
+    preview.textContent = asset.description;
+    preview.style.cssText = "position:fixed;left:-10000px;top:-10000px;width:156px;padding:9px 11px;border:1px solid #16678d;border-left:4px solid #126496;border-radius:6px;background:#fff;color:#173752;font:700 11px Segoe UI,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none";
+    document.body.append(preview);
+    event.dataTransfer.setDragImage(preview, 16, 16);
+    window.setTimeout(() => preview.remove(), 0);
+  }
+  // Suppress the source card's deferred click after a completed drag-and-drop.
+  // The placed FTA event remains unselected until the analyst explicitly clicks it.
+  function endLibraryDrag() { window.setTimeout(() => { libraryDragInProgress.current = false; }, 180); }
+  function resizeLibrary(event: ReactPointerEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    const startX = event.clientX, startWidth = libraryWidth;
+    const move = (pointer: PointerEvent) => setLibraryWidth(Math.min(420, Math.max(180, startWidth + pointer.clientX - startX)));
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   }
   function drop(event: ReactDragEvent<HTMLDivElement>) {
     event.preventDefault(); setDragOver(false);
@@ -275,7 +322,10 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
     if ((event.target as HTMLElement).closest(".port")) return;
     event.preventDefault(); remember(); setSelected(node.id); setSelectedEdge(null); setContextMenu(null); invalidateAnalysis();
     const start = { x: event.clientX, y: event.clientY, nodeX: node.x, nodeY: node.y };
-    const move = (pointer: PointerEvent) => setNodes(current => current.map(item => item.id === node.id ? { ...item, x: Math.max(12, start.nodeX + (pointer.clientX - start.x) * 100 / zoom), y: Math.max(12, start.nodeY + (pointer.clientY - start.y) * 100 / zoom) } : item));
+    const move = (pointer: PointerEvent) => setNodes(current => {
+      const candidate = current.map(item => item.id === node.id ? { ...item, x: Math.max(12, start.nodeX + (pointer.clientX - start.x) * 100 / zoom), y: Math.max(12, start.nodeY + (pointer.clientY - start.y) * 100 / zoom) } : item);
+      return blocksOverlap(candidate) ? current : candidate;
+    });
     const up = () => {
       setNodes(current => {
         const moved = current.find(item => item.id === node.id);
@@ -606,7 +656,7 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
   const grid = canvasGridMetrics(zoom, pan);
   const gridStyle = { "--grid-small": `${grid.small}px`, "--grid-large": `${grid.large}px`, "--grid-x": `${grid.x}px`, "--grid-y": `${grid.y}px` } as CSSProperties;
   const topLevelItems = nodes.filter(node => !edges.some(edge => edge.from === node.id));
-  return <section className="workbench fta-workbench fta-standard" onClick={() => setContextMenu(null)}>
+  return <section className="workbench fta-workbench fta-standard" style={{ "--component-library-width": `${libraryWidth}px` } as CSSProperties} onClick={() => setContextMenu(null)}>
     {analysis && <ModuleKpis
       ariaLabel="Fault tree quantification results"
       metrics={[
@@ -619,7 +669,7 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
       action={<button type="button" className="header-kpis-action" onClick={() => setExplanationVisible(true)}>Explanation</button>}
     />}
     <header className="workbench-toolbar">
-      <button className={`wb-action history-action ${panMode ? "active" : ""}`} onClick={() => setPanMode(value => !value)} title="Pan the diagram"><Icons.pan/>Pan</button>
+      <button className={`wb-action history-action ${panMode ? "active" : ""}`} aria-pressed={panMode} onClick={() => setPanMode(value => !value)} title={panMode ? "Pan mode is on — click to return to selection" : "Turn on pan mode"}><Icons.pan/>Pan</button>
       <button className="wb-action history-action save-action" onClick={() => void saveNow()} disabled={saving} title={saveTarget ? `Save to ${saveTarget}` : "Save — choose a workspace location"}><Icons.save/>{saving ? "Saving…" : "Save"}</button>
       <button className="wb-action history-action" onClick={undo} title="Undo (Ctrl+Z)"><Icons.undo/>Undo</button>
       <button className="wb-action history-action" onClick={redo} title="Redo (Ctrl+Y)"><Icons.redo/>Redo</button>
@@ -631,9 +681,10 @@ export default function FTAEditor({ documentPath, onReportChange }: { documentPa
       <aside className="component-library">
         <div className="library-heading"><strong>Data Register</strong><button onClick={() => { void loadProjectRegister(documentPath).then(result => { setAssets(result.assets); setRegisterPath(result.registerPath); }); }} title="Refresh from Data Register">&#8635;</button></div>
         <label className="library-search"><Icons.search/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Find component"/></label>
-        <div className="library-scroll">{filteredAssets.map(asset => <button className="library-card" key={asset.id} draggable onDragStart={event => { const payload = JSON.stringify({ id: asset.id }); event.dataTransfer.effectAllowed = "copy"; event.dataTransfer.setData("application/x-ramsport", payload); event.dataTransfer.setData("text/plain", payload); }} onClick={() => addAsset(asset)}>
+        <div className="library-scroll">{filteredAssets.map(asset => <button className="library-card" key={asset.id} draggable onDragStart={event => beginLibraryDrag(event, asset)} onDragEnd={endLibraryDrag} onClick={() => { if (!libraryDragInProgress.current) addAsset(asset); }}>
           <strong>{asset.description}</strong><span className="lambda">λ: {asset.lambda.toExponential(2)} /h</span><span className="mtbf">MTBF: {asset.lambda ? Math.round(meanTimeBetweenFailures(asset.lambda)).toLocaleString() : "—"} h</span><span className="mttr">MTTR: {asset.mttr} h</span><small>{asset.tag}</small>
         </button>)}</div>
+        <button className="library-resizer" type="button" aria-label="Resize component library" title="Drag to resize component library" onPointerDown={resizeLibrary}/>
       </aside>
       <div className={`workbench-canvas-wrap ${dragOver ? "drop-ready" : ""} ${panMode ? "pan-active" : ""}`} style={gridStyle} onPointerDown={startPan} onWheel={wheelZoom} onDragEnter={event => { event.preventDefault(); setDragOver(true); }} onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDragOver(true); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false); }} onDrop={drop}>
         {notice && <div className="workbench-notice" role="alert"><span>{notice}</span>{topLevelItems.length > 1 && <button type="button" className="notice-action" onClick={connectTopLevelItems}>Connect top-level items</button>}<button onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
