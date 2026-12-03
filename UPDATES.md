@@ -9,6 +9,33 @@ verified.
 
 ---
 
+## 2026-12-03 — Column header control spacing
+
+The Data Register pinned each column's filter button to the far right of the
+header cell, so short labels left a wide dead gap (Description measured ~116 px
+between the label and the ▼). The filter control now sits immediately after the
+column label in every column, while the resize handle stays on the trailing
+edge. Only the Data Register has per-column filter controls; the other tables
+were rechecked and have no equivalent gap.
+
+| Area | Change | File |
+| --- | --- | --- |
+| Filter button | `.register-filter` is now an inline 20 px control with a 3 px lead-in instead of an absolutely positioned 22 px button at `right: 8px`. Labels reserve `calc(100% - 32px)` so the button never wraps or overlaps, including the 28 px touch size at ≤ 760 px. | `src/styles/globals.css`, `src/styles/register.css` |
+| Menu | The popover still anchors to the header cell's trailing edge and stays inside the viewport. | `src/app/(workspace)/data-register/page.tsx` (unchanged) |
+
+### Verification
+
+- `probe-header-spacing.mjs`: every Data Register column now measures a **3 px**
+  gap between label and filter button (previously 8–116 px).
+- `probe-header-mobile.mjs`: 390 px light and 1440 px dark; buttons stay inside
+  their header cells with a 3 px gap and do not wrap.
+- `probe-header-menu.mjs`: the filter menu opens fully inside 390 × 844 and
+  1440 × 900.
+- `ramsport-audit.mjs`: **84 route/viewport checks, 0 findings**.
+- `probe-resize-matrix.mjs`: **0 findings**.
+
+---
+
 ## 2026-12-03 — Files refinement pass
 
 Follow-up to the Windows 11 Explorer rebuild: the module now matches Explorer's
