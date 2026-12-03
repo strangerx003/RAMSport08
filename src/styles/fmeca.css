@@ -136,7 +136,7 @@
 
 /* ---------------------------------------------------------------- worksheet */
 .fmeca-sheet-scroll{flex:1;min-height:0;overflow:auto;border:1px solid #d6e0e9;border-radius:6px;background:#fff;scrollbar-width:thin}
-.fmeca-sheet{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:100%}
+.fmeca-sheet{border-collapse:separate;border-spacing:0;table-layout:fixed;width:fit-content;min-width:100%}
 .fmeca-sheet thead th{
   position:sticky;
   top:0;
@@ -154,8 +154,8 @@
   white-space:nowrap;
   overflow:visible;
 }
-.fmeca-column-resizer{position:absolute;top:0;right:-4px;z-index:6;width:8px;height:100%;cursor:col-resize;touch-action:none;user-select:none}
-.fmeca-column-resizer::after{content:"";position:absolute;top:7px;bottom:7px;left:3px;width:1px;background:#c7d3dd;opacity:.55}
+.fmeca-column-resizer{position:absolute;top:0;right:0;z-index:7;width:9px;height:100%;cursor:col-resize;touch-action:none;user-select:none}
+.fmeca-column-resizer::after{content:"";position:absolute;top:7px;bottom:7px;right:2px;width:1px;background:#c7d3dd;opacity:.55}
 .fmeca-column-resizer:hover::after,.fmeca-column-resizer:focus-visible::after{width:2px;background:#0a98ad;opacity:1}
 .fmeca-column-resizer:focus-visible{outline:2px solid #0a98ad;outline-offset:-2px}
 .fmeca-sheet td{

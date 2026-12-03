@@ -7,13 +7,13 @@ import { Icons } from "@/lib/icons";
 import { Card } from "@/components/ui/card";
 import { primeAccountSession } from "@/services/auth/session";
 import BrandLogo from "@/components/brand/BrandLogo";
+import { notifyError } from "@/lib/notify";
 
 export default function LoginScreen() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [invite, setInvite] = useState("");
   const signInRef = useRef<HTMLButtonElement | null>(null);
@@ -21,18 +21,18 @@ export default function LoginScreen() {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     setInvite(query.get("invite") ?? "");
-    setError(query.get("error") ?? "");
+    const message = query.get("error");
+    if (message) notifyError(message);
   }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!username.trim() || !password) { setError("Enter a username and password to continue."); return; }
-    setError("");
+    if (!username.trim() || !password) { notifyError("Enter a username and password to continue."); return; }
     setPending(true);
     try {
       const response = await fetch("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username, password }) });
       const result = await response.json() as { user?: { username:string; accountId:string; role?:"admin"|"user" }; error?:string };
-      if (!response.ok || !result.user) { setError(result.error || "Incorrect username or password."); return; }
+      if (!response.ok || !result.user) { notifyError(result.error || "Incorrect username or password."); return; }
       const user=result.user;
       // The cookie is set, but this tab may still hold the signed-out session
       // memo from before sign-in. Prime it, or the shell bounces back to /login.
@@ -45,7 +45,7 @@ export default function LoginScreen() {
       router.replace(user.role === "admin" ? "/admin" : "/dashboard");
       router.refresh();
     } catch {
-      setError("Sign-in could not be completed. Check your connection and try again.");
+      notifyError("Sign-in could not be completed.", "Check your connection and try again.");
     } finally {
       setPending(false);
     }
@@ -70,7 +70,6 @@ export default function LoginScreen() {
         <p className="eyebrow">SECURE ACCESS</p><h2>Welcome back</h2><p className="muted">Sign in to continue to RAMSport.</p>
         <label>Username<input value={username} onChange={event => setUsername(event.target.value)} placeholder="Enter your username" autoComplete="username" autoFocus/></label>
         <label>Password<div className="password-field"><input type={showPassword ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password"/><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Hide" : "Show"}</button></div></label>
-        {error && <div className="form-error" role="alert">{error}</div>}
         <button className="primary-button login-button" type="submit" disabled={pending} ref={signInRef}>{pending ? "Signing in…" : "Sign in"} <span>→</span></button>
       </form>
       <aside className="login-tester cloud-access" aria-label="Sign in with your cloud account">

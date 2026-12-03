@@ -2,25 +2,57 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUp, File, FileChartLine, FileCode, FileJson, FileSpreadsheet, FileText, Folder, FolderOpen, LayoutGrid, List, Microchip, PanelRight, PanelRightClose, RefreshCw, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowUpDown,
+  Check,
+  ChevronDown,
+  Copy,
+  Ellipsis,
+  File,
+  FileChartLine,
+  FileCode,
+  FileJson,
+  FileSpreadsheet,
+  FileText,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  HardDrive,
+  Home,
+  LayoutGrid,
+  Microchip,
+  PanelRight,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Rows3,
+  Share2,
+  Trash2,
+  X,
+} from "lucide-react";
 import { Icons } from "@/lib/icons";
 import { documentHref } from "@/lib/document-context";
 import { formatModified } from "@/lib/format";
+import { notifyError } from "@/lib/notify";
 import { isDiagramState, isFmecaDocument, isMil217fDocument, isWeibullDocument } from "@/data/workspace";
 import type { FmecaDocument, Mil217fDocument } from "@/data/workspace";
 import { DOCUMENT_KINDS, documentKindDef, type DocumentKind } from "@/lib/document-kinds";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppDialog } from "@/components/ui/app-dialog";
 import FileBrowser, { type BrowserView } from "./FileBrowser";
 import DiagramPreview from "./DiagramPreview";
-import { findEntry, flattenEntries, isFolderEntry, parentPath, remapPath, TYPE_LABELS, type FileEntry } from "./file-types";
+import { findEntry, flattenEntries, formatBytes, isFolderEntry, parentPath, remapPath, TYPE_LABELS, type FileEntry } from "./file-types";
 
 type StorageStats = { projects: number; files: number; bytes: number };
 type FilesPayload = { entries: FileEntry[]; recent: FileEntry[]; stats: StorageStats };
 type MutationResult = { ok?: boolean; relativePath?: string; error?: string };
-type SortMode = "name" | "modified" | "type";
+type SortMode = "name" | "modified" | "type" | "size";
 type Place = "browse" | "recent";
 type FilePreviewState = { path: string; loading: boolean; data: unknown; size: number | null; error: string };
 type EditingState = { path: string; originalName: string; value: string; selectBase: boolean };
@@ -39,10 +71,13 @@ function sortEntries(entries: FileEntry[], sort: SortMode) {
     const secondFolder = isFolderEntry(second);
     if (firstFolder !== secondFolder) return firstFolder ? -1 : 1;
     if (sort === "modified") return second.modified.localeCompare(first.modified);
+    if (sort === "size") return (second.size ?? 0) - (first.size ?? 0);
     if (sort === "type") return (first.type + first.name).localeCompare(second.type + second.name, undefined, { sensitivity: "base" });
     return first.name.localeCompare(second.name, undefined, { sensitivity: "base", numeric: true });
   });
 }
+
+/** Explorer-style size labels live with the shared file types. */
 
 async function readPayload<T>(response: Response) {
   const data = await response.json() as T & { error?: string };
@@ -166,9 +201,9 @@ export default function FileManager() {
   const [sort, setSort] = useState<SortMode>("name");
   const [query, setQuery] = useState("");
   const [selectedPath, setSelectedPath] = useState("");
+  const [checkedPaths, setCheckedPaths] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [filePreview, setFilePreview] = useState<FilePreviewState>({ path: "", loading: false, data: null, size: null, error: "" });
   const [editing, setEditing] = useState<EditingState | null>(null);
@@ -181,6 +216,8 @@ export default function FileManager() {
   const folderParamApplied = useRef(false);
   const shellRef = useRef<HTMLElement | null>(null);
   const shortcutRef = useRef<{ createFolder: () => void }>({ createFolder: () => {} });
+  // Only raise one toast per file; re-listing the folder must not repeat it.
+  const previewErrorPath = useRef("");
 
   const currentFolder = history.stack[history.index] ?? "";
 
@@ -222,7 +259,6 @@ export default function FileManager() {
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
-    setError("");
     try {
       const response = await fetch("/api/files", { cache: "no-store", signal });
       if (response.status === 401 || response.status === 403) {
@@ -235,7 +271,10 @@ export default function FileManager() {
       setStats(data.stats ?? EMPTY_STATS);
     } catch (reason) {
       if (reason instanceof DOMException && reason.name === "AbortError") return;
-      setError(reason instanceof Error ? reason.message : "The project files could not be opened.");
+      notifyError(
+        reason instanceof Error ? reason.message : "The project files could not be opened.",
+        "Refresh the page or try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -312,6 +351,25 @@ export default function FileManager() {
   const displayEntries = searching ? searchResults : place === "recent" ? sortedRecent : sortedChildren;
   const showPath = searching || place === "recent";
   const selectedEntry = useMemo(() => selectedPath ? findEntry(entries, selectedPath) : null, [entries, selectedPath]);
+  const checkedSet = useMemo(() => new Set(checkedPaths), [checkedPaths]);
+  const allChecked = displayEntries.length > 0 && displayEntries.every(entry => checkedSet.has(entry.path));
+  const someChecked = checkedPaths.length > 0 && !allChecked;
+
+  useEffect(() => {
+    setCheckedPaths(previous => previous.filter(path => Boolean(findEntry(entries, path))));
+  }, [entries]);
+
+  function toggleChecked(path: string) {
+    setCheckedPaths(previous => previous.includes(path) ? previous.filter(value => value !== path) : [...previous, path]);
+  }
+
+  function toggleAllChecked() {
+    setCheckedPaths(previous => {
+      const visible = displayEntries.map(entry => entry.path);
+      const everyChecked = visible.length > 0 && visible.every(path => previous.includes(path));
+      return everyChecked ? previous.filter(path => !visible.includes(path)) : [...new Set([...previous, ...visible])];
+    });
+  }
   const selectedFilePath = selectedEntry && !isFolderEntry(selectedEntry) ? selectedEntry.path : "";
   const breadcrumb = currentFolder.split("/").filter(Boolean);
   const folderCount = children.filter(isFolderEntry).length;
@@ -329,10 +387,19 @@ export default function FileManager() {
         const response = await fetch(`/api/files/content?path=${encodeURIComponent(selectedFilePath)}`, { cache: "no-store", signal: controller.signal });
         const payload = await response.json() as { data?: unknown; size?: number; error?: string };
         if (!response.ok) throw new Error(payload.error || "This file could not be previewed.");
-        if (active) setFilePreview({ path: selectedFilePath, loading: false, data: payload.data ?? null, size: typeof payload.size === "number" ? payload.size : null, error: "" });
+        if (active) {
+          previewErrorPath.current = "";
+          setFilePreview({ path: selectedFilePath, loading: false, data: payload.data ?? null, size: typeof payload.size === "number" ? payload.size : null, error: "" });
+        }
       } catch (reason) {
         if (active && !(reason instanceof DOMException && reason.name === "AbortError")) {
-          setFilePreview({ path: selectedFilePath, loading: false, data: null, size: null, error: reason instanceof Error ? reason.message : "This file could not be previewed." });
+          // Operational failure: report it as a toast, then leave the pane in a
+          // neutral state instead of printing the error inside the preview.
+          setFilePreview({ path: selectedFilePath, loading: false, data: null, size: null, error: "" });
+          if (previewErrorPath.current !== selectedFilePath) {
+            previewErrorPath.current = selectedFilePath;
+            notifyError("This file could not be previewed.", reason instanceof Error ? reason.message : "The server did not return the file.");
+          }
         }
       }
     })();
@@ -341,14 +408,16 @@ export default function FileManager() {
 
   async function mutate(request: () => Promise<Response>, message: string) {
     setBusy(true);
-    setError("");
     try {
       const result = await readPayload<MutationResult>(await request());
       setNotice(message);
       await load();
       return result;
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The project files could not be updated.");
+      notifyError(
+        reason instanceof Error ? reason.message : "The project files could not be updated.",
+        "Nothing was changed. Try again.",
+      );
       return null;
     } finally {
       setBusy(false);
@@ -407,7 +476,7 @@ export default function FileManager() {
 
   async function createFolderInline(parent = currentFolder) {
     if (!parent) {
-      setError("Open a project or folder first, then create a folder inside it.");
+      notifyError("Open a project or folder first.", "Then create a folder inside it.");
       return;
     }
     const name = uniqueName(parent, "New folder");
@@ -423,7 +492,7 @@ export default function FileManager() {
 
   async function createDocumentInline(kind: DocumentKind, parent = currentFolder) {
     if (!parent) {
-      setError("Open a project or folder first, then create a document inside it.");
+      notifyError("Open a project or folder first.", "Then create a document inside it.");
       return;
     }
     const definition = documentKindDef(kind);
@@ -464,7 +533,6 @@ export default function FileManager() {
     }
     commitLock.current = true;
     setBusy(true);
-    setError("");
     try {
       const response = await fetch("/api/files", {
         method: "PATCH",
@@ -483,7 +551,10 @@ export default function FileManager() {
       setSelectedPath(value => remapPath(value, current.path, nextPath));
     } catch (reason) {
       // Keep the field open so a duplicate or invalid name can be corrected.
-      setError(reason instanceof Error ? reason.message : "That name could not be saved.");
+      notifyError(
+        reason instanceof Error ? reason.message : "That name could not be saved.",
+        "Choose a different name and try again.",
+      );
     } finally {
       commitLock.current = false;
       setBusy(false);
@@ -523,7 +594,7 @@ export default function FileManager() {
     }
     const href = documentHref(entry.path);
     if (!href) {
-      setError("This file type cannot be opened in a RAMS workbench.");
+      notifyError("This file type cannot be opened in a RAMSport workbench.", "Open a supported document instead.");
       return;
     }
     router.push(href);
@@ -545,6 +616,57 @@ export default function FileManager() {
 
   function jumpTo(path: string) {
     navigate(path);
+  }
+
+  function renameSelected() {
+    if (selectedEntry) {
+      beginRename(selectedEntry);
+      return;
+    }
+    if (currentEntry) beginRenameCurrentFolder();
+  }
+
+  function deleteSelected() {
+    if (selectedEntry) {
+      void removeEntry(selectedEntry);
+      return;
+    }
+    if (currentEntry) void removeEntry(currentEntry);
+  }
+
+  async function copyPath() {
+    const target = selectedEntry?.path || currentFolder;
+    if (!target) {
+      notifyError("There is no path to copy yet.", "Open a project or select a file first.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(target);
+      setNotice("Path copied to the clipboard.");
+    } catch {
+      notifyError("The path could not be copied.", "Your browser blocked clipboard access.");
+    }
+  }
+
+  async function shareSelected() {
+    const target = selectedEntry ?? currentEntry;
+    if (!target) {
+      notifyError("There is nothing to share yet.", "Select a file or open a folder first.");
+      return;
+    }
+    // A file cannot be opened as a folder, so share its containing folder.
+    const shareTarget = isFolderEntry(target)
+      ? target.path
+      : target.path.includes("/")
+        ? target.path.slice(0, target.path.lastIndexOf("/"))
+        : "";
+    const link = `${window.location.origin}/dashboard?folder=${encodeURIComponent(shareTarget)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setNotice("Share link copied to the clipboard.");
+    } catch {
+      notifyError("The share link could not be copied.", "Your browser blocked clipboard access.");
+    }
   }
 
   // Keep the Ctrl+Shift+N shortcut bound to the folder that is open now.
@@ -617,9 +739,7 @@ export default function FileManager() {
   const previewContent = !previewEntry || isFolderEntry(previewEntry) ? null
     : filePreview.path !== previewEntry.path || filePreview.loading
       ? <p className="file-preview-note">Loading preview.</p>
-      : filePreview.error
-        ? <p className="file-preview-note file-preview-warning">{filePreview.error}</p>
-        : diagram
+      : diagram
           ? <>
               {diagram.state.nodes.length > 0 && <p className="file-preview-note">Read-only preview — {diagram.state.nodes.length} block{diagram.state.nodes.length === 1 ? "" : "s"} — {diagram.state.edges.length} connection{diagram.state.edges.length === 1 ? "" : "s"}</p>}
               <DiagramPreview kind={diagram.kind} state={diagram.state}/>
@@ -746,20 +866,61 @@ export default function FileManager() {
 
   return <main
     ref={shellRef}
-    className={`file-manager fb-shell${previewOpen ? "" : " fb-preview-hidden"}${resizing ? " fb-resizing" : ""}`}
+    className={`file-manager fb-shell fb-explorer${previewOpen ? "" : " fb-preview-hidden"}${resizing ? " fb-resizing" : ""}`}
     style={{ "--fb-preview-width": `${previewWidth}px` } as CSSProperties}
     aria-label="RAMSport file manager"
   >
+    <div className="fb-tabs" role="tablist" aria-label="Open locations">
+      <div className="fb-tab fb-tab-active" role="tab" aria-selected="true">
+        <span className={`fb-tab-icon ${searching ? "search" : place === "recent" ? "recent" : currentEntry?.type ?? "project"}`}>
+          {searching ? <Icons.search aria-hidden="true"/> : place === "recent" ? <Icons.clock aria-hidden="true"/> : currentEntry ? entryIcon(currentEntry.type) : <Icons.grid aria-hidden="true"/>}
+        </span>
+        <span className="fb-tab-label">{title}</span>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" className="fb-tab-close" onClick={() => navigate("")} aria-label="Close tab"><X/></button>
+          </TooltipTrigger>
+          <TooltipContent>Close tab</TooltipContent>
+        </Tooltip>
+      </div>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" className="fb-tab-new" onClick={() => navigate("")} aria-label="New tab"><Plus/></button>
+        </TooltipTrigger>
+        <TooltipContent>New tab</TooltipContent>
+      </Tooltip>
+    </div>
+
     <header className="file-manager-toolbar fb-toolbar">
       <div className="fb-navigation-row">
         <div className="file-nav fb-nav">
-          <Button variant="ghost" size="icon" onClick={goBack} aria-label="Back" title="Back" disabled={!canGoBack || busy}><ArrowLeft/></Button>
-          <Button variant="ghost" size="icon" onClick={goForward} aria-label="Forward" title="Forward" disabled={!canGoForward || busy}><ArrowRight/></Button>
-          <Button variant="ghost" size="icon" onClick={goUp} aria-label="Up one level" title="Up one level" disabled={!currentFolder || busy}><ArrowUp/></Button>
-          <Button variant="ghost" size="icon" onClick={() => void load()} aria-label="Refresh files" title="Refresh" disabled={busy || loading}><RefreshCw/></Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" onClick={goBack} aria-label="Back" disabled={!canGoBack || busy}><ArrowLeft/></Button>
+            </TooltipTrigger>
+            <TooltipContent>Back</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" onClick={goForward} aria-label="Forward" disabled={!canGoForward || busy}><ArrowRight/></Button>
+            </TooltipTrigger>
+            <TooltipContent>Forward</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" onClick={goUp} aria-label="Up one level" disabled={!currentFolder || busy}><ArrowUp/></Button>
+            </TooltipTrigger>
+            <TooltipContent>Up one level</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" onClick={() => void load()} aria-label="Refresh files" disabled={busy || loading}><RefreshCw/></Button>
+            </TooltipTrigger>
+            <TooltipContent>Refresh (F5)</TooltipContent>
+          </Tooltip>
         </div>
         <nav className="file-breadcrumb fb-address" aria-label="Folder path">
-          <button type="button" className="fb-crumb" onClick={() => navigate("")} title="Home"><Icons.grid aria-hidden="true"/><span>Home</span></button>
+          <button type="button" className="fb-crumb fb-crumb-home" onClick={() => navigate("")} title="Home"><Icons.grid aria-hidden="true"/><span>Home</span></button>
           {breadcrumb.map((segment, index) => {
             const path = breadcrumb.slice(0, index + 1).join("/");
             const last = index === breadcrumb.length - 1;
@@ -777,57 +938,92 @@ export default function FileManager() {
           value={query}
           onChange={event => setQuery(event.target.value)}
           onKeyDown={event => { if (event.key === "Escape") setQuery(""); }}
-          placeholder={`Search ${currentEntry?.name ?? "Home"}`}
+          placeholder="Search"
           aria-label="Search files"
         /></label>
       </div>
+
       <div className="file-manager-actions fb-actions fb-commandbar">
-        <Button variant="outline" onClick={() => void createProjectInline()} disabled={busy} aria-label="New project" title="Create a project"><Icons.plus/><span>New project</span></Button>
-        <Button variant="outline" onClick={() => void createFolderInline()} disabled={busy || !currentFolder} aria-label="New folder" title={currentFolder ? `Create a folder inside ${currentEntry?.name ?? currentFolder}` : "Open a project or folder first"}><Icons.folder/><span>New folder</span></Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" disabled={busy || !currentFolder} aria-label="New document" title={currentFolder ? `Create a document inside ${currentEntry?.name ?? currentFolder}` : "Open a project or folder first"}><Icons.file/><span>New document</span></Button>
+            <Button className="fb-cmd fb-cmd-new" variant="ghost" disabled={busy} aria-label="New">
+              <Plus/><span>New</span><ChevronDown className="fb-cmd-chevron"/>
+            </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="file-new-menu">
-            <DropdownMenuLabel>New document</DropdownMenuLabel>
+          <DropdownMenuContent align="start" className="fb-menu">
+            <DropdownMenuLabel>Create</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => void createProjectInline()}><FolderPlus/><span>Project</span></DropdownMenuItem>
+            <DropdownMenuItem disabled={!currentFolder} onSelect={() => void createFolderInline()}><Folder/><span>Folder</span></DropdownMenuItem>
             <DropdownMenuSeparator/>
-            {DOCUMENT_KINDS.map(definition => <DropdownMenuItem key={definition.kind} onSelect={() => void createDocumentInline(definition.kind)}>
+            <DropdownMenuLabel>New document</DropdownMenuLabel>
+            {DOCUMENT_KINDS.map(definition => <DropdownMenuItem key={definition.kind} disabled={!currentFolder} onSelect={() => void createDocumentInline(definition.kind)}>
               <span className={`file-new-menu-icon ${definition.kind}`}>{entryIcon(definition.kind)}</span>
               <span className="file-new-menu-text"><b>{definition.label}</b><small>{definition.description}</small></span>
             </DropdownMenuItem>)}
           </DropdownMenuContent>
         </DropdownMenu>
-        <select className="file-sort" value={sort} onChange={event => setSort(event.target.value as SortMode)} aria-label="Sort files">
-          <option value="name">Name</option>
-          <option value="modified">Modified</option>
-          <option value="type">Type</option>
-        </select>
-        <Button
-          className="fb-view-toggle"
-          variant="outline"
-          size="icon"
-          onClick={() => setView(previous => previous === "details" ? "grid" : "details")}
-          aria-label={view === "details" ? "Switch to grid view" : "Switch to details view"}
-          aria-pressed={view === "grid"}
-          title={view === "details" ? "Grid view" : "Details view"}
-        >{view === "details" ? <LayoutGrid/> : <List/>}</Button>
-        <Button
-          className="fb-preview-toggle"
-          variant={previewOpen ? "secondary" : "outline"}
-          size="icon"
-          onClick={() => setPreviewOpen(previous => !previous)}
-          aria-label={previewOpen ? "Hide preview pane" : "Show preview pane"}
-          aria-pressed={previewOpen}
-          title={previewOpen ? "Hide preview pane (Alt+P)" : "Show preview pane (Alt+P)"}
-        >{previewOpen ? <PanelRightClose/> : <PanelRight/>}</Button>
+        <span className="fb-command-sep" aria-hidden="true"/>
+        <Button className="fb-cmd" variant="ghost" onClick={renameSelected} disabled={busy || (!selectedEntry && !currentEntry)} aria-label="Rename"><Pencil/><span>Rename</span></Button>
+        <Button className="fb-cmd" variant="ghost" onClick={() => void shareSelected()} disabled={busy || (!selectedEntry && !currentEntry)} aria-label="Share"><Share2/><span>Share</span></Button>
+        <Button className="fb-cmd" variant="ghost" onClick={deleteSelected} disabled={busy || (!selectedEntry && !currentEntry)} aria-label="Delete"><Trash2/><span>Delete</span></Button>
+        <span className="fb-command-sep" aria-hidden="true"/>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button className="fb-cmd" variant="ghost" aria-label="Sort"><ArrowUpDown/><span>Sort</span><ChevronDown className="fb-cmd-chevron"/></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="fb-menu">
+            <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+            {([["name", "Name"], ["modified", "Date modified"], ["type", "Type"], ["size", "Size"]] as const).map(([value, label]) =>
+              <DropdownMenuItem key={value} onSelect={() => setSort(value)}>
+                <Check className={sort === value ? "fb-menu-check" : "fb-menu-check fb-menu-check-hidden"}/><span>{label}</span>
+              </DropdownMenuItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button className="fb-cmd" variant="ghost" aria-label="View"><Rows3/><span>View</span><ChevronDown className="fb-cmd-chevron"/></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="fb-menu">
+            <DropdownMenuLabel>Layout</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => setView("details")}>
+              <Check className={view === "details" ? "fb-menu-check" : "fb-menu-check fb-menu-check-hidden"}/><Rows3/><span>Details</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setView("grid")}>
+              <Check className={view === "grid" ? "fb-menu-check" : "fb-menu-check fb-menu-check-hidden"}/><LayoutGrid/><span>Large icons</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator/>
+            <DropdownMenuItem onSelect={() => setPreviewOpen(previous => !previous)}>
+              <PanelRight/><span>{previewOpen ? "Hide preview pane" : "Show preview pane"}</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button className="fb-cmd fb-cmd-more" variant="ghost" size="icon" aria-label="More actions"><Ellipsis/></Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>More actions</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent align="end" className="fb-menu">
+            <DropdownMenuItem onSelect={() => void load()} disabled={busy || loading}><RefreshCw/><span>Refresh</span></DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void copyPath()}><Copy/><span>Copy path</span></DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void shareSelected()}><Share2/><span>Share link</span></DropdownMenuItem>
+            <DropdownMenuSeparator/>
+            <DropdownMenuItem onSelect={toggleAllChecked}><Check/><span>{allChecked ? "Clear selection" : "Select all"}</span></DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setCheckedPaths([])} disabled={!checkedPaths.length}><X/><span>Clear selection</span></DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <span className="fb-command-status" role="status" aria-live="polite">{busy ? "Saving…" : notice || subtitle}</span>
       </div>
     </header>
 
     <section className="file-manager-body fb-body">
       <aside className="fb-sidebar">
         <div className="fb-side-block">
-          <p className="fb-side-title">Places</p>
-          <button type="button" className={!searching && place === "browse" && !currentFolder ? "fb-side-link active" : "fb-side-link"} onClick={() => navigate("")}><Icons.grid aria-hidden="true"/><span>Home</span><em>{entries.length}</em></button>
+          <p className="fb-side-title">Quick access</p>
+          <button type="button" className={!searching && place === "browse" && !currentFolder ? "fb-side-link active" : "fb-side-link"} onClick={() => navigate("")}><Home aria-hidden="true"/><span>Home</span><em>{entries.length}</em></button>
           <button type="button" className={!searching && place === "recent" ? "fb-side-link active" : "fb-side-link"} onClick={() => { setPlace("recent"); setQuery(""); setSelectedPath(""); setEditing(null); }}><Icons.clock aria-hidden="true"/><span>Recent</span><em>{recent.length}</em></button>
         </div>
         <div className="fb-side-block fb-side-projects">
@@ -838,42 +1034,39 @@ export default function FileManager() {
             className={currentFolder === project.path || currentFolder.startsWith(`${project.path}/`) ? "fb-side-link active" : "fb-side-link"}
             onClick={() => jumpTo(project.path)}
             title={project.path}
-          ><Icons.folder aria-hidden="true"/><span>{project.name}</span><em>{project.children?.length ?? 0}</em></button>)}
-          {!projects.length && !loading && <button type="button" className="fb-side-link fb-side-create" onClick={() => void createProjectInline()}><Icons.plus aria-hidden="true"/><span>New project</span></button>}
+          ><Folder aria-hidden="true"/><span>{project.name}</span><em>{project.children?.length ?? 0}</em></button>)}
+          {!projects.length && !loading && <button type="button" className="fb-side-link fb-side-create" onClick={() => void createProjectInline()}><Plus aria-hidden="true"/><span>New project</span></button>}
+        </div>
+        <div className="fb-side-block fb-side-pc">
+          <p className="fb-side-title">This PC</p>
+          <button type="button" className="fb-side-link" onClick={() => navigate("")}><HardDrive aria-hidden="true"/><span>Workspace</span></button>
+        </div>
+        <div className="fb-storage">
+          <span className="fb-storage-icon"><HardDrive aria-hidden="true"/></span>
+          <div className="fb-storage-copy">
+            <b>RAMSport storage</b>
+            <small>{formatBytes(stats.bytes)} used · {stats.files} file{stats.files === 1 ? "" : "s"}</small>
+            <span className="fb-storage-bar"><i style={{ width: `${Math.min(100, Math.max(2, Math.round((stats.bytes / (25 * 1024 * 1024)) * 100)))}%` }}/></span>
+          </div>
         </div>
       </aside>
 
       <div className="fb-main">
-        <header className="fb-folder-band">
-          <span className={`fb-band-icon ${searching ? "search" : place === "recent" ? "recent" : currentEntry?.type ?? "project"}`}>
-            {searching ? <Icons.search aria-hidden="true"/> : place === "recent" ? <Icons.clock aria-hidden="true"/> : currentEntry ? entryIcon(currentEntry.type) : <Icons.grid aria-hidden="true"/>}
+        {!loading && displayEntries.length > 0 && view === "details" && <div className="fb-columns">
+          <span className="fb-check-cell">
+            <button
+              type="button"
+              className={`fb-check${allChecked ? " checked" : ""}${someChecked ? " mixed" : ""}`}
+              role="checkbox"
+              aria-checked={allChecked ? true : someChecked ? "mixed" : false}
+              aria-label={allChecked ? "Clear selection" : "Select all"}
+              onClick={toggleAllChecked}
+            ><Check/></button>
           </span>
-          <div className="fb-band-text">
-            <h2>{title}</h2>
-            <p>{subtitle}</p>
-          </div>
-          {currentEntry && place === "browse" && !searching && <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Folder actions" title="Folder actions" disabled={busy}><Icons.more/></Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>{currentEntry.name}</DropdownMenuLabel>
-              <DropdownMenuSeparator/>
-              <DropdownMenuItem onSelect={beginRenameCurrentFolder}>Rename folder</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void createFolderInline(currentEntry.path)}>New folder</DropdownMenuItem>
-              <DropdownMenuSeparator/>
-              <DropdownMenuItem onSelect={() => void removeEntry(currentEntry)}>Delete folder</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>}
-        </header>
-
-        {error && <div className="file-error" role="alert">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X/></button></div>}
-
-        {!loading && displayEntries.length > 0 && view === "details" && <div className="fb-columns" aria-hidden="true">
-          <span>Name</span>
-          <span className="fb-col-type">Type</span>
-          <span className="fb-col-created">Date created</span>
-          <span className="fb-col-modified">Modified</span>
+          <button type="button" className="fb-col-sort" aria-pressed={sort === "name"} aria-label={sort === "name" ? "Name, sorted ascending" : "Sort by name"} onClick={() => setSort("name")}>Name{sort === "name" && <ChevronDown aria-hidden="true"/>}</button>
+          <button type="button" className="fb-col-sort" aria-pressed={sort === "modified"} aria-label={sort === "modified" ? "Date modified, sorted ascending" : "Sort by date modified"} onClick={() => setSort("modified")}>Date modified{sort === "modified" && <ChevronDown aria-hidden="true"/>}</button>
+          <button type="button" className="fb-col-sort" aria-pressed={sort === "type"} aria-label={sort === "type" ? "Type, sorted ascending" : "Sort by type"} onClick={() => setSort("type")}>Type{sort === "type" && <ChevronDown aria-hidden="true"/>}</button>
+          <button type="button" className="fb-col-sort" aria-pressed={sort === "size"} aria-label={sort === "size" ? "Size, sorted ascending" : "Sort by size"} onClick={() => setSort("size")}>Size{sort === "size" && <ChevronDown aria-hidden="true"/>}</button>
         </div>}
 
         <div className="fb-scroll">
@@ -881,6 +1074,8 @@ export default function FileManager() {
             ? <FileBrowser
                 entries={displayEntries}
                 selectedPath={selectedPath}
+                checkedPaths={checkedSet}
+                onToggleChecked={toggleChecked}
                 editing={editing}
                 onSelect={selectEntry}
                 onOpen={activateEntry}
@@ -899,8 +1094,28 @@ export default function FileManager() {
         </div>
 
         <footer className="fb-status">
-          <span>{displayEntries.length} item{displayEntries.length === 1 ? "" : "s"}</span>
-          <span>{busy ? "Saving…" : notice || (searching ? "Searching all projects" : "Click a folder to open it — Enter opens — Right-click for actions")}</span>
+          <span className="fb-status-count">{displayEntries.length} item{displayEntries.length === 1 ? "" : "s"}</span>
+          {checkedPaths.length > 0 && <span className="fb-status-selected">{checkedPaths.length} selected</span>}
+          <span className="fb-status-message" role="status" aria-live="polite">{busy ? "Saving…" : notice || subtitle}</span>
+          <span className="fb-status-spacer"/>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" className={view === "details" ? "fb-status-view active" : "fb-status-view"} onClick={() => setView("details")} aria-label="Details view" aria-pressed={view === "details"}><Rows3/></button>
+            </TooltipTrigger>
+            <TooltipContent>Details view</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" className={view === "grid" ? "fb-status-view active" : "fb-status-view"} onClick={() => setView("grid")} aria-label="Large icons" aria-pressed={view === "grid"}><LayoutGrid/></button>
+            </TooltipTrigger>
+            <TooltipContent>Large icons</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" className={previewOpen ? "fb-status-view active" : "fb-status-view"} onClick={() => setPreviewOpen(previous => !previous)} aria-label={previewOpen ? "Hide preview pane" : "Show preview pane"} aria-pressed={previewOpen}><PanelRight/></button>
+            </TooltipTrigger>
+            <TooltipContent>{previewOpen ? "Hide preview pane (Alt+P)" : "Show preview pane (Alt+P)"}</TooltipContent>
+          </Tooltip>
         </footer>
       </div>
 
@@ -919,7 +1134,12 @@ export default function FileManager() {
           onDoubleClick={() => setPreviewWidth(PREVIEW_DEFAULT)}
           title="Drag to resize — double-click to reset"
         />
-        <button type="button" className="fb-preview-close" onClick={() => setPreviewOpen(false)} aria-label="Hide preview pane" title="Hide preview pane (Alt+P)"><X/></button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" className="fb-preview-close" onClick={() => setPreviewOpen(false)} aria-label="Hide preview pane"><X/></button>
+          </TooltipTrigger>
+          <TooltipContent>Hide preview pane (Alt+P)</TooltipContent>
+        </Tooltip>
         {previewNode}
       </section>}
     </section>

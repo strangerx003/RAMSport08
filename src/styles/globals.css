@@ -8,6 +8,7 @@
 @import "./lcc-spares.css";
 @import "./register.css";
 @import "./workspace-theme.css";
+@import "./files-explorer.css";
 
 
 :root{--navy:#091526;--navy-2:#10223a;--ink:#15243a;--muted:#6c7b90;--line:#dfe5ec;--soft:#f4f7fa;--panel:#fff;--cyan:#00a6bd;--cyan-dark:#007f96;--blue:#2864dc;--green:#139b72;--amber:#d98b19;--violet:#7856d8;--shadow:0 10px 30px rgba(16,34,58,.08);--sidebar:hsl(0 0% 98%);--sidebar-foreground:hsl(240 5.3% 26.1%);--sidebar-primary:hsl(240 5.9% 10%);--sidebar-primary-foreground:hsl(0 0% 98%);--sidebar-accent:hsl(240 4.8% 95.9%);--sidebar-accent-foreground:hsl(240 5.9% 10%);--sidebar-border:hsl(220 13% 91%);--sidebar-ring:hsl(217.2 91.2% 59.8%)}
@@ -211,7 +212,7 @@ html[data-theme="dark"] .login-card .form-error{background:#2c1a1e;border-color:
 html[data-theme="dark"] .cloud-login{border-top-color:#26384d}
 
 /* Every data table can be adjusted without forcing over-wide description columns. */
-table.resizable-table{table-layout:fixed;width:max-content;min-width:100%}
+table.resizable-table{table-layout:fixed;width:fit-content;min-width:100%}
 table.resizable-table th,table.resizable-table td{position:relative;overflow:hidden;text-overflow:ellipsis}
 .table-column-resizer{position:absolute;z-index:12;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;touch-action:none;user-select:none}
 .table-column-resizer::after{content:"";position:absolute;top:18%;bottom:18%;left:3px;width:1px;background:transparent}
@@ -399,7 +400,7 @@ body{font-size:14px!important;line-height:1.5}
 .brand-logo{display:block;flex:none;object-fit:contain;background:transparent}.brand-logo-mark{width:40px;height:40px}.brand-logo-small{width:30px;height:30px}.login-brand .brand-logo-mark,.mobile-brand .brand-logo-mark{width:38px;height:38px}.nova-mark.brand-logo{width:38px;height:38px;border-radius:0;background:transparent;overflow:visible}
 .register-filter-values{max-height:76px}
 .register-table-wrap{overflow-x:auto!important}
-.register-table{width:max-content!important;min-width:calc(100% - 2px)!important}
+.register-table{width:fit-content!important;min-width:calc(100% - 2px)!important}
 /* First-column filters must open into the workspace, never back over the
    fixed navigation rail. Other headers retain right alignment near the edge. */
 .register-table thead th:first-child .register-filter-menu{left:0;right:auto}

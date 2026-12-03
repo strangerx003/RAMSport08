@@ -163,7 +163,7 @@
 .mil217f-head-actions button:disabled{opacity:.5;cursor:default}
 
 .mil217f-table-scroll{min-height:0;overflow:auto;background:#fff;scrollbar-width:thin}
-.mil217f-parts-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.mil217f-parts-table{width:fit-content;min-width:100%;border-collapse:collapse;table-layout:fixed}
 .mil217f-parts-table th{
   position:sticky;
   top:0;
@@ -178,11 +178,8 @@
   letter-spacing:.04em;
   text-align:left;
 }
-.mil217f-parts-table th:nth-child(1){width:30%}
-.mil217f-parts-table th:nth-child(2){width:34%}
-.mil217f-parts-table th:nth-child(3){width:12%}
-.mil217f-parts-table th:nth-child(4){width:17%}
-.mil217f-parts-table th:nth-child(5){width:7%}
+.mil217f-parts-table :is(th,td).mil217f-filler{padding:0;border-color:transparent!important;background:transparent!important}
+.mil217f-parts-table col.mil217f-filler-col{width:auto}
 .mil217f-parts-table td{
   height:32px;
   padding:3px 4px;
@@ -220,7 +217,7 @@
 }
 .mil217f-row-delete svg{width:12px;height:12px}
 .mil217f-row-delete:hover{background:#fdeaea;color:#c33}
-.mil217f-table-empty{padding:24px 12px!important;color:#8496a8;font-size:10px;text-align:center}
+.mil217f-table-empty{margin:0;padding:24px 12px!important;color:#8496a8;font-size:10px;line-height:1.5;text-align:center;white-space:normal}
 .mil217f-input-footer{padding:9px 12px;border-top:1px solid #dbe3eb;background:#f7f9fc}
 .mil217f-input-footer p{margin:0;color:#7b8da0;font-size:8.5px;line-height:1.5}
 

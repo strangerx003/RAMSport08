@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { STOCK_AVATARS, stockAvatarPath } from "@/lib/avatar-art";
 import { AccountSession, getAccountSession } from "@/services/auth/session";
 import BrandLogo from "@/components/brand/BrandLogo";
+import { notifyError } from "@/lib/notify";
 
 type Profile = {
   accountId: string;
@@ -36,7 +37,6 @@ export default function ProfilePage() {
   const [removePhoto, setRemovePhoto] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -55,7 +55,7 @@ export default function ProfilePage() {
         setPreset(data.avatarPreset ?? "");
       } catch (reason) {
         if (reason instanceof DOMException && reason.name === "AbortError") return;
-        setError(reason instanceof Error ? reason.message : "Profile could not be loaded.");
+        notifyError(reason instanceof Error ? reason.message : "Profile could not be loaded.");
       } finally {
         setLoading(false);
       }
@@ -69,9 +69,8 @@ export default function ProfilePage() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!PHOTO_TYPES.includes(file.type)) { setError("Choose a PNG, JPEG or WebP image."); return; }
-    if (file.size > MAX_PHOTO_BYTES) { setError("Choose an image smaller than 5 MB."); return; }
-    setError("");
+    if (!PHOTO_TYPES.includes(file.type)) { notifyError("Choose a PNG, JPEG or WebP image."); return; }
+    if (file.size > MAX_PHOTO_BYTES) { notifyError("Choose an image smaller than 5 MB."); return; }
     setNotice("");
     setPhoto(file);
     setPreset("");
@@ -84,7 +83,6 @@ export default function ProfilePage() {
     setPhoto(null);
     setRemovePhoto(false);
     setPreview("");
-    setError("");
     setNotice("");
   }
 
@@ -93,7 +91,6 @@ export default function ProfilePage() {
     setPreset("");
     setRemovePhoto(true);
     setPreview("");
-    setError("");
     setNotice("");
   }
 
@@ -102,16 +99,14 @@ export default function ProfilePage() {
     setRemovePhoto(false);
     setPreview("");
     setPreset(profile?.avatarPreset ?? "");
-    setError("");
     setNotice("");
   }
 
   async function save(event: FormEvent) {
     event.preventDefault();
     const nextName = displayName.trim();
-    if (!nextName) { setError("Enter a display name."); return; }
+    if (!nextName) { notifyError("Enter a display name."); return; }
     setSaving(true);
-    setError("");
     setNotice("");
     try {
       const body = new FormData();
@@ -131,7 +126,7 @@ export default function ProfilePage() {
       setNotice("Profile saved.");
       window.dispatchEvent(new Event("ramsport-profile-updated"));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Profile could not be saved.");
+      notifyError(reason instanceof Error ? reason.message : "Profile could not be saved.");
     } finally {
       setSaving(false);
     }
@@ -187,7 +182,6 @@ export default function ProfilePage() {
           {role === "admin" && <label>Access level<input value="Administrator" readOnly aria-readonly="true"/></label>}
           <label>Account ID<input value={profile?.accountId ?? session.accountId} readOnly aria-readonly="true"/></label>
           <p className="profile-hint">Your username cannot be changed here. The photo and display name are stored on the server.</p>
-          {error && <div className="profile-notice error" role="alert">{error}</div>}
           {notice && <div className="profile-notice success" role="status">{notice}</div>}
           <div className="profile-form-actions">
             <Button className="primary-button" type="submit" disabled={saving || loading}>{saving ? "Saving…" : "Save changes"} <Icons.save/></Button>

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-const MIN_COLUMN_WIDTH = 56;
+const MIN_COLUMN_WIDTH = 28;
 const MAX_COLUMN_WIDTH = 420;
 const MIN_ROW_HEIGHT = 24;
 
@@ -26,7 +26,12 @@ function enhanceTable(table: HTMLTableElement) {
   const columnElements = Array.from(columns.children) as HTMLTableColElement[];
 
   headings.forEach((heading, index) => {
-    if (heading.querySelector(":scope > .table-column-resizer") || heading.querySelector(":scope > .col-resizer")) return;
+    // Tables that own their resize behaviour (Data Register, FMECA, Weibull)
+    // already render a handle; adding a second one makes the two fight over
+    // the column width. Filler columns opt out with data-no-resize so they
+    // keep absorbing spare space instead of being locked to a pixel width.
+    if (heading.hasAttribute("data-no-resize")) return;
+    if (heading.querySelector(":scope > .table-column-resizer") || heading.querySelector(":scope > .col-resizer") || heading.querySelector(":scope > .fmeca-column-resizer") || heading.querySelector(":scope > .weibull-column-resizer")) return;
     const column = columnElements[index];
     if (!column) return;
     const initialWidth = clamp(Math.round(heading.getBoundingClientRect().width), MIN_COLUMN_WIDTH, MAX_COLUMN_WIDTH);
@@ -77,6 +82,19 @@ function enhanceTable(table: HTMLTableElement) {
     });
     heading.append(handle);
   });
+
+  // A trailing filler column (one without an explicit width) absorbs spare
+  // space. Tables without one keep a fixed minimum width, so Chrome spreads a
+  // compressed column across every neighbour to keep the table full. Dropping
+  // that minimum lets the table shrink like an Excel sheet instead.
+  // `fit-content` (not `max-content`) is important: max-content lets long,
+  // nowrap cell text impose a min width and the column then refuses to shrink.
+  const hasMeasuredWidth = headings.some(heading => heading.getBoundingClientRect().width > 0);
+  if (hasMeasuredWidth) {
+    const hasFiller = columnElements.some(column => !column.style.width);
+    table.style.width = "fit-content";
+    if (!hasFiller) table.style.minWidth = "0";
+  }
 
   Array.from(table.tBodies).forEach(body => Array.from(body.rows).forEach(row => {
     if (row.querySelector(":scope > * > .table-row-resizer")) return;

@@ -32,6 +32,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   agentRules: false,
   poweredByHeader: false,
+  // Automated layout audits drive headless Chrome against 127.0.0.1 instead of
+  // localhost. Next refuses the HMR socket across that origin, which leaves the
+  // page un-hydrated, so the dev server needs to trust the loopback aliases.
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   images: { unoptimized: true },
   // The PostgreSQL driver is a Node package; keep it out of the bundler.
   serverExternalPackages: ["pg"],

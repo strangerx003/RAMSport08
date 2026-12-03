@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icons } from "@/lib/icons";
 import { findEntry, isFolderEntry, parentPath, type FileEntry } from "@/components/files/file-types";
+import { notifyError } from "@/lib/notify";
 
 export type SaveDialogKind = "data" | "rbd" | "fta" | "weibull" | "mil217f" | "fmeca" | "lccpm" | "lcccm" | "spares";
 
@@ -57,7 +58,6 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
   const [name, setName] = useState(defaultName);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
@@ -70,7 +70,6 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
     if (!open) return;
     let active = true;
     setLoading(true);
-    setError("");
     setName(defaultName);
     setNewFolderOpen(false);
     setNewFolderName("");
@@ -86,7 +85,7 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
         const preferred = defaultFolder ? findEntry(list, defaultFolder) : null;
         setFolder(preferred && isFolderEntry(preferred) ? preferred.path : "");
       } catch (reason) {
-        if (active) setError(reason instanceof Error ? reason.message : "The workspace folders could not be read.");
+        if (active) notifyError(reason instanceof Error ? reason.message : "The workspace folders could not be read.");
       } finally {
         if (active) setLoading(false);
       }
@@ -116,7 +115,6 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
 
   function chooseFile(entry: FileEntry) {
     setName(entry.name);
-    setError("");
   }
 
   async function reloadEntries(preferredFolder?: string) {
@@ -128,11 +126,10 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
   }
 
   async function createFolder() {
-    if (!folder) { setError("Choose a project folder first."); return; }
+    if (!folder) { notifyError("Choose a project folder first."); return; }
     const trimmed = newFolderName.trim();
-    if (!trimmed) { setError("Enter a folder name."); return; }
+    if (!trimmed) { notifyError("Enter a folder name."); return; }
     setCreatingFolder(true);
-    setError("");
     try {
       const response = await fetch("/api/files", {
         method: "POST",
@@ -145,7 +142,7 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
       setNewFolderName("");
       setNewFolderOpen(false);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The folder could not be created.");
+      notifyError(reason instanceof Error ? reason.message : "The folder could not be created.");
     } finally {
       setCreatingFolder(false);
     }
@@ -153,9 +150,8 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
 
   async function createProject() {
     const name = newProjectName.trim();
-    if (!name) { setError("Enter a project name."); return; }
+    if (!name) { notifyError("Enter a project name."); return; }
     setCreatingProject(true);
-    setError("");
     try {
       const response = await fetch("/api/files", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create-project", name }) });
       const payload = await readJson<{ relativePath?: string }>(response);
@@ -164,16 +160,15 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
       setNewProjectName("");
       setNewProjectOpen(false);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The project could not be created.");
+      notifyError(reason instanceof Error ? reason.message : "The project could not be created.");
     } finally { setCreatingProject(false); }
   }
 
   async function save() {
-    if (!folder) { setError("Choose a project folder before saving."); return; }
-    if (!fileName) { setError("Enter a file name."); return; }
+    if (!folder) { notifyError("Choose a project folder before saving."); return; }
+    if (!fileName) { notifyError("Enter a file name."); return; }
     const path = `${folder}/${fileName}`;
     setSaving(true);
-    setError("");
     try {
       const response = await fetch("/api/files/content", {
         method: "PUT",
@@ -189,7 +184,7 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
       onSaved(path);
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The file could not be saved.");
+      notifyError(reason instanceof Error ? reason.message : "The file could not be saved.");
     } finally {
       setSaving(false);
     }
@@ -213,7 +208,7 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
           <strong>Workspace</strong>
           <button type="button" className={!folder ? "active" : ""} onClick={() => setFolder("")}><Icons.grid/><span>All projects</span></button>
           {projects.map(project => <button type="button" key={project.path} className={folder === project.path ? "active" : ""} onClick={() => setFolder(project.path)} title={project.path}><Icons.folder/><span>{project.name}</span></button>)}
-          <button type="button" className="save-dialog-newproject-toggle" onClick={() => { setNewProjectOpen(value => !value); setError(""); }} disabled={creatingProject}><Icons.plus/><span>New project</span></button>
+          <button type="button" className="save-dialog-newproject-toggle" onClick={() => { setNewProjectOpen(value => !value); }} disabled={creatingProject}><Icons.plus/><span>New project</span></button>
         </aside>
 
         <div className="save-dialog-main">
@@ -228,15 +223,15 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
 
           <div className="save-dialog-folderbar">
             {newProjectOpen && <form className="save-dialog-newfolder" onSubmit={event => { event.preventDefault(); void createProject(); }}>
-              <input value={newProjectName} onChange={event => { setNewProjectName(event.target.value); setError(""); }} placeholder="Project name" disabled={creatingProject} aria-label="New project name" autoFocus/>
+              <input value={newProjectName} onChange={event => { setNewProjectName(event.target.value); }} placeholder="Project name" disabled={creatingProject} aria-label="New project name" autoFocus/>
               <button type="submit" disabled={creatingProject || !newProjectName.trim()}>{creatingProject ? "Creating…" : "Create project"}</button>
               <button type="button" onClick={() => { setNewProjectOpen(false); setNewProjectName(""); }} disabled={creatingProject}>Cancel</button>
             </form>}
-            <button type="button" className="save-dialog-newfolder-toggle" onClick={() => { setNewFolderOpen(value => !value); setError(""); }} disabled={!folder || creatingFolder} title={folder ? "Create a folder in this location" : "Choose a project folder first"}>
+            <button type="button" className="save-dialog-newfolder-toggle" onClick={() => { setNewFolderOpen(value => !value); }} disabled={!folder || creatingFolder} title={folder ? "Create a folder in this location" : "Choose a project folder first"}>
               <Icons.folder/><span>New folder</span>
             </button>
             {newFolderOpen && <form className="save-dialog-newfolder" onSubmit={event => { event.preventDefault(); void createFolder(); }}>
-              <input value={newFolderName} onChange={event => { setNewFolderName(event.target.value); setError(""); }} placeholder="Folder name" disabled={creatingFolder} aria-label="New folder name" autoFocus/>
+              <input value={newFolderName} onChange={event => { setNewFolderName(event.target.value); }} placeholder="Folder name" disabled={creatingFolder} aria-label="New folder name" autoFocus/>
               <button type="submit" disabled={creatingFolder || !newFolderName.trim()}>{creatingFolder ? "Creating…" : "Create"}</button>
               <button type="button" onClick={() => { setNewFolderOpen(false); setNewFolderName(""); }} disabled={creatingFolder}>Cancel</button>
             </form>}
@@ -257,11 +252,10 @@ export default function SaveDialog({ open, kind, defaultFolder = "", defaultName
 
           <div className="save-dialog-file">
             <label>File name
-              <input ref={nameRef} value={name} onChange={event => { setName(event.target.value); setError(""); }} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void save(); } }} placeholder={`Untitled ${KIND_LABEL[kind]}`} disabled={saving}/>
+              <input ref={nameRef} value={name} onChange={event => { setName(event.target.value); }} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void save(); } }} placeholder={`Untitled ${KIND_LABEL[kind]}`} disabled={saving}/>
             </label>
             <span className="save-dialog-destination">{targetPath || "Choose a folder above"}</span>
             {existing && <p className="save-dialog-warning">This file already exists and will be replaced.</p>}
-            {error && <p className="app-dialog-error" role="alert">{error}</p>}
           </div>
         </div>
       </div>

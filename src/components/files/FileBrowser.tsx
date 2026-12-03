@@ -1,18 +1,21 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight, File, FileChartLine, FileCode, FileJson, FileSpreadsheet, FileText, Folder, FolderOpen, Microchip } from "lucide-react";
+import { Check, ChevronRight, File, FileChartLine, FileCode, FileJson, FileSpreadsheet, FileText, Folder, FolderOpen, Microchip } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatModified } from "@/lib/format";
 import { DOCUMENT_KINDS, type DocumentKind } from "@/lib/document-kinds";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { isFolderEntry, parentPath, TYPE_SHORT_LABELS, type FileEntry } from "./file-types";
+import { formatFileSize, isFolderEntry, parentPath, TYPE_SHORT_LABELS, type FileEntry } from "./file-types";
 
 export type BrowserView = "details" | "grid";
 
 type FileBrowserProps = {
   entries: FileEntry[];
   selectedPath: string;
+  /** Paths ticked with the Explorer-style checkbox column. */
+  checkedPaths?: ReadonlySet<string>;
+  onToggleChecked?: (path: string) => void;
   /** Row whose name is currently being edited inline, like Windows Explorer. */
   editing: { path: string; value: string; selectBase: boolean } | null;
   onSelect: (entry: FileEntry) => void;
@@ -49,6 +52,8 @@ function entryIcon(entry: FileEntry) {
 export default function FileBrowser({
   entries,
   selectedPath,
+  checkedPaths,
+  onToggleChecked,
   editing,
   onSelect,
   onOpen,
@@ -176,6 +181,14 @@ export default function FileBrowser({
       return;
     }
 
+    // Space toggles the row checkbox, as in Windows Explorer, so the
+    // selection box is usable without a pointer.
+    if (event.key === " " || event.key === "Spacebar") {
+      event.preventDefault();
+      onToggleChecked?.(entry.path);
+      return;
+    }
+
     if (event.key === "F2") {
       event.preventDefault();
       onRename(entry);
@@ -242,18 +255,39 @@ export default function FileBrowser({
     />;
   }
 
+  function checkCell(entry: FileEntry) {
+    const checked = checkedPaths?.has(entry.path) ?? false;
+    return <span
+      className={`fb-cell fb-check-cell${checked ? " checked" : ""}`}
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={`Select ${entry.name}`}
+      onClick={event => {
+        event.stopPropagation();
+        onToggleChecked?.(entry.path);
+      }}
+      onKeyDown={event => {
+        if (event.key !== " " && event.key !== "Enter") return;
+        event.preventDefault();
+        event.stopPropagation();
+        onToggleChecked?.(entry.path);
+      }}
+    ><span className="fb-check"><Check/></span></span>;
+  }
+
   function row(entry: FileEntry, index: number) {
     const folder = isFolderEntry(entry);
 
     if (editingPath === entry.path) {
       return <div key={entry.path} className="fb-row fb-row-editing" role="option" aria-selected="true" data-type={entry.type}>
+        {checkCell(entry)}
         <span className="fb-cell fb-cell-name">
           <span className={`fb-icon ${entry.type}`}>{entryIcon(entry)}</span>
           {renameInput(entry)}
         </span>
-        <span className="fb-cell fb-type"><span className="fb-type-pill">{TYPE_SHORT_LABELS[entry.type]}</span></span>
-        <span className="fb-cell fb-created">{formatModified(entry.created ?? entry.modified)}</span>
         <span className="fb-cell fb-modified">{formatModified(entry.modified)}</span>
+        <span className="fb-cell fb-type"><span className="fb-type-pill">{TYPE_SHORT_LABELS[entry.type]}</span></span>
+        <span className="fb-cell fb-size">{formatFileSize(entry)}</span>
       </div>;
     }
 
@@ -263,7 +297,7 @@ export default function FileBrowser({
           type="button"
           role="option"
           aria-selected={selectedPath === entry.path}
-          className={cn("fb-row", selectedPath === entry.path && "selected")}
+          className={cn("fb-row", selectedPath === entry.path && "selected", checkedPaths?.has(entry.path) && "checked")}
           data-type={entry.type}
           title={entry.path}
           onClick={() => {
@@ -286,6 +320,7 @@ export default function FileBrowser({
           }}
           tabIndex={focusedPath === entry.path || (!focusedPath && index === 0) ? 0 : -1}
         >
+          {checkCell(entry)}
           <span className="fb-cell fb-cell-name">
             <span className={`fb-icon ${entry.type}`}>{entryIcon(entry)}</span>
             <span className="fb-name-wrap">
@@ -294,9 +329,9 @@ export default function FileBrowser({
             </span>
             {folder && <ChevronRight className="fb-open-hint" aria-hidden="true"/>}
           </span>
-          <span className="fb-cell fb-type"><span className="fb-type-pill">{TYPE_SHORT_LABELS[entry.type]}</span></span>
-          <span className="fb-cell fb-created">{formatModified(entry.created ?? entry.modified)}</span>
           <span className="fb-cell fb-modified">{formatModified(entry.modified)}</span>
+          <span className="fb-cell fb-type"><span className="fb-type-pill">{TYPE_SHORT_LABELS[entry.type]}</span></span>
+          <span className="fb-cell fb-size">{formatFileSize(entry)}</span>
         </button>
       </ContextMenuTrigger>
       {renderMenu(entry, folder)}
@@ -320,7 +355,7 @@ export default function FileBrowser({
           type="button"
           role="option"
           aria-selected={selectedPath === entry.path}
-          className={cn("fb-card", selectedPath === entry.path && "selected")}
+          className={cn("fb-card", selectedPath === entry.path && "selected", checkedPaths?.has(entry.path) && "checked")}
           data-type={entry.type}
           title={entry.path}
           onClick={() => {
@@ -341,6 +376,7 @@ export default function FileBrowser({
           }}
           tabIndex={focusedPath === entry.path || (!focusedPath && index === 0) ? 0 : -1}
         >
+          {checkCell(entry)}
           <span className={`fb-card-icon ${entry.type}`}>{entryIcon(entry)}</span>
           <span className="fb-card-name">{entry.name}</span>
           <small className="fb-card-meta">{showPath ? parentPath(entry.path) || "Workspace root" : TYPE_SHORT_LABELS[entry.type]}</small>

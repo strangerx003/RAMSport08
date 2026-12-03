@@ -291,11 +291,18 @@
 
 :is(.lcc-pm-workbench, .lcc-cm-workbench, .spares-workbench)
   :is(.lcc-pm-data-table, .lcc-cm-data-table, .spares-data-table) {
-  width: 100%;
-  min-width: var(--wb-table-min);
+  width: fit-content;
+  min-width: max(100%, var(--wb-table-min));
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
+}
+
+:is(.lcc-pm-workbench, .lcc-cm-workbench, .spares-workbench)
+  :is(th, td):is(.lcc-pm-filler, .spares-filler) {
+  padding: 0 !important;
+  border-color: transparent !important;
+  background: transparent !important;
 }
 
 :is(.lcc-pm-workbench, .lcc-cm-workbench, .spares-workbench)

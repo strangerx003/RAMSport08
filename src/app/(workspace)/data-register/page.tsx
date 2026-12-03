@@ -8,6 +8,7 @@ import { Icons } from "@/lib/icons";
 import { useDocumentContext } from "@/lib/document-context";
 import { loadDocument, queueDocumentSave } from "@/services/documents/client";
 import { Asset, isAssetList, readAssets, saveAssets, starterAssets } from "@/data/workspace";
+import { notifyError } from "@/lib/notify";
 
 type ColumnKey = keyof Asset | "mtbf" | "availability" | "fit" | "filler";
 type FilterMode = "equals" | "contains" | "startsWith" | "blank" | "notBlank";
@@ -220,8 +221,11 @@ export default function DataRegister() {
   }
 
   function showNotice(message: string, kind: "success" | "error" = "success") {
+    // Import failures are operational errors: report them as toasts. The
+    // in-page notice bar stays reserved for completed actions.
+    if (kind === "error") { notifyError(message); return; }
     setNotice(message);
-    setNoticeKind(kind);
+    setNoticeKind("success");
   }
 
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
@@ -272,11 +276,11 @@ export default function DataRegister() {
         <span className="register-matches">{filtered.length} of {rows.length}</span>
       </header>
       <div className="register-table-wrap">
-        {notice && <div className={`register-notice ${noticeKind}`} role={noticeKind === "error" ? "alert" : "status"}><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
+        {notice && <div className={`register-notice ${noticeKind}`} role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
         <table className={`register-table${resizing ? " resizing" : ""}`}>
           <colgroup>{tableColumns.map(column => <col key={column.key} style={column.key === "filler" ? undefined : { width: columnWidths[column.key as string] ?? column.width }}/>)}</colgroup>
           <thead><tr>{tableColumns.map(column => {
-            if (column.key === "filler") return <th key="filler" className="filler" aria-hidden="true"/>;
+            if (column.key === "filler") return <th key="filler" className="filler" data-no-resize aria-hidden="true"/>;
             return <th key={column.key} className={column.computed ? "computed" : ""}>
               <span className="th-label">{column.label}</span>
               <button type="button" className={`register-filter${filters[column.key] || sort?.key === column.key ? " active" : ""}`} aria-label={`Filter ${column.label}`} aria-expanded={filterColumn === column.key} aria-controls={`filter-menu-${column.key}`} onClick={event => { event.stopPropagation(); setFilterColumn(current => current === column.key ? null : column.key); }}><span aria-hidden="true">▼</span></button>

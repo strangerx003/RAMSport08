@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Icons } from "@/lib/icons";
+import { notifyError } from "@/lib/notify";
 
 export type ExportColumn = { key: string; label: string; width?: number };
 export type ExportRow = Record<string, string | number>;
@@ -29,7 +30,6 @@ export default function ExportDialog({ title, subtitle, columns, rows, buttonLab
   const [project, setProject] = useState("GMRC");
   const [author, setAuthor] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [orientation, setOrientation] = useState<Orientation>("auto");
@@ -44,7 +44,7 @@ export default function ExportDialog({ title, subtitle, columns, rows, buttonLab
     if (!open || !captureSelector) { setPreviewImage(null); return; }
     let active = true;
     setPreviewLoading(true);
-    Promise.resolve().then(() => { const vector = collectVectorDiagram(); return vector ? svgDataUrl(vector) : captureWorkspace(); }).then(image => { if (active) setPreviewImage(image); }).catch(() => { if (active) { setPreviewImage(null); setError("Preview is unavailable for the current diagram. You can still adjust the report details or add diagram content and try again."); } }).finally(() => { if (active) setPreviewLoading(false); });
+    Promise.resolve().then(() => { const vector = collectVectorDiagram(); return vector ? svgDataUrl(vector) : captureWorkspace(); }).then(image => { if (active) setPreviewImage(image); }).catch(() => { if (active) { setPreviewImage(null); notifyError("Preview is unavailable for the current diagram.", "You can still adjust the report details or add diagram content and try again."); } }).finally(() => { if (active) setPreviewLoading(false); });
     return () => { active = false; };
   }, [open, captureSelector]);
 
@@ -173,10 +173,9 @@ export default function ExportDialog({ title, subtitle, columns, rows, buttonLab
   }
 
   async function generate() {
-    setError("");
-    if (!moduleId.trim()) { setError("Enter a module or diagram ID before exporting."); return; }
-    if (!project.trim()) { setError("Enter a project code before exporting."); return; }
-    if (captureSelector && !collectVectorDiagram()) { setError("Add at least one block or event to the diagram before exporting."); return; }
+    if (!moduleId.trim()) { notifyError("Enter a module or diagram ID before exporting."); return; }
+    if (!project.trim()) { notifyError("Enter a project code before exporting."); return; }
+    if (captureSelector && !collectVectorDiagram()) { notifyError("Add at least one block or event to the diagram before exporting."); return; }
     setBusy(true);
     try {
       if (format === "pdf") await exportPdf();
@@ -186,7 +185,7 @@ export default function ExportDialog({ title, subtitle, columns, rows, buttonLab
       setOpen(false);
     } catch (reason) {
       console.error(reason);
-      setError(`The ${format.toUpperCase()} report could not be generated. Check the diagram and report details, then try again.`);
+      notifyError(`The ${format.toUpperCase()} report could not be generated.`, "Check the diagram and report details, then try again.");
     } finally {
       setBusy(false);
     }
@@ -515,7 +514,6 @@ export default function ExportDialog({ title, subtitle, columns, rows, buttonLab
           <h3>Report details</h3><div className="export-fields"><label>Module / diagram ID<input value={moduleId} onChange={event => setModuleId(event.target.value)}/></label><label>Project code<input value={project} onChange={event => setProject(event.target.value)}/></label><label>Prepared by (optional)<input value={author} onChange={event => setAuthor(event.target.value)} placeholder="Name or organisation"/></label><label>Output file<input value={`${safeName}.${format}`} readOnly/></label></div>
           <h3>Page output</h3><div className="export-options"><label>Output layout<select value={outputPageLabel} disabled><option>{outputPageLabel}</option></select></label>{format !== "pptx" && <label>Orientation<select value={orientation} onChange={event => setOrientation(event.target.value as Orientation)}><option value="auto">Automatic</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>}<label className="export-check"><input type="checkbox" checked={fitToPage} onChange={event => setFitToPage(event.target.checked)}/><span><b>Compact fit to output</b><small>Reduce the complete diagram proportionally while keeping text readable.</small></span></label><label className="export-check"><input type="checkbox" checked={includeExplanation} onChange={event => setIncludeExplanation(event.target.checked)}/><span><b>Include short method notes</b><small>Add only selected calculation formulas; no connection-by-connection narrative.</small></span></label></div>
         </div><aside className="export-preview"><div className={`preview-page ${format === "pptx" || orientation === "landscape" ? "landscape" : ""}`}><div className="preview-header"><b>RAMSport</b><span>{format.toUpperCase()} PREVIEW</span></div><h4>{title}</h4><p>{subtitle}</p><dl><div><dt>PROJECT</dt><dd>{project}</dd></div><div><dt>OUTPUT</dt><dd>{outputPageLabel}{format !== "pptx" && ` — ${orientation === "auto" ? "Automatic" : orientation}`}</dd></div><div><dt>FIT</dt><dd>{fitToPage ? "Compact" : "Standard"}</dd></div><div><dt>RECORDS</dt><dd>{rows.length}</dd></div></dl>{previewImage ? <img className="preview-diagram" src={previewImage} alt="Export diagram preview"/> : <div className="preview-table">{previewLoading ? <em>Rendering diagram preview…</em> : <><i/><i/><i/><i/><i/></>}</div>}{includeExplanation && <div className="preview-explanation"><b>Calculation flow included</b><span>{Math.max(explanation.length, 1)} method and formula references will follow the diagram and results.</span></div>}<footer>{includeExplanation ? "Diagram + calculation flow" : "Diagram and engineering data"}</footer></div><span>Preview — {outputPageLabel}</span></aside></div>
-        {error && <div className="export-error" role="alert">{error}</div>}
         <footer className="dialog-footer"><div><Icons.shield/><span>The generated file includes document-control metadata.</span></div><button className="secondary-button" onClick={() => setOpen(false)}>Cancel</button><button className="primary-button" onClick={generate} disabled={busy}>{busy ? "Generating…" : `Generate ${format.toUpperCase()}`}</button></footer>
       </section>
     </div>}

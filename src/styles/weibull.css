@@ -165,7 +165,7 @@
 .weibull-example-buttons button:hover{border-color:#0a98ad;background:#eef9fa;color:#08758a}
 
 .weibull-table-scroll{min-height:0;overflow:auto;background:#fff;scrollbar-width:thin}
-.weibull-data-table{width:max-content;min-width:100%;border-collapse:collapse;table-layout:fixed}
+.weibull-data-table{width:fit-content;min-width:100%;border-collapse:collapse;table-layout:fixed}
 .weibull-data-table th{
   position:sticky;
   top:0;
@@ -567,8 +567,11 @@ html[data-theme="dark"] .file-preview-icon.weibull{background:#102f3b;color:#5cc
 .weibull-material-horizon{flex:none;color:#0b6c81!important;font-weight:750}
 .weibull-material-scroll{overflow:auto;scrollbar-width:thin}
 .weibull-material-table{
-  width:100%;
-  min-width:1020px;
+  /* Explicit column widths are authoritative, exactly like the Data Register.
+     The trailing filler column soaks up spare width; dragging one column
+     therefore never squeezes its neighbours. */
+  width:fit-content;
+  min-width:100%;
   table-layout:fixed;
   border-collapse:separate;
   border-spacing:0;
@@ -593,8 +596,8 @@ html[data-theme="dark"] .file-preview-icon.weibull{background:#102f3b;color:#5cc
   text-overflow:ellipsis;
 }
 .weibull-data-table th,.weibull-material-table thead th{overflow:visible}
-.weibull-column-resizer{position:absolute;top:0;right:-4px;z-index:5;width:8px;height:100%;cursor:col-resize;touch-action:none;user-select:none}
-.weibull-column-resizer::after{content:"";position:absolute;top:6px;bottom:6px;left:3px;width:1px;background:#b8c8d5;opacity:.65}
+.weibull-column-resizer{position:absolute;top:0;right:0;z-index:6;width:9px;height:100%;cursor:col-resize;touch-action:none;user-select:none}
+.weibull-column-resizer::after{content:"";position:absolute;top:6px;bottom:6px;right:2px;width:1px;background:#b8c8d5;opacity:.65}
 .weibull-column-resizer:hover::after,.weibull-column-resizer:focus-visible::after{width:2px;background:#0a98ad;opacity:1}
 .weibull-column-resizer:focus-visible{outline:2px solid #0a98ad;outline-offset:-2px}
 .weibull-material-table thead th:last-child{border-right:0}
@@ -610,6 +613,8 @@ html[data-theme="dark"] .file-preview-icon.weibull{background:#102f3b;color:#5cc
   text-overflow:ellipsis;
 }
 .weibull-material-table tbody td:last-child{border-right:0}
+.weibull-material-table :is(th,td).weibull-filler{padding:0;border-color:transparent!important;background:transparent!important}
+.weibull-material-table col.weibull-filler-col{width:auto}
 .weibull-material-table tbody tr:nth-child(even) td{background:#fbfcfd}
 .weibull-material-table tbody tr:hover td{background:#f2f8fb}
 .weibull-material-table input,

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { Toaster } from "sonner";
 import { withBasePath } from "@/lib/base-path";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "@/styles/globals.css";
@@ -21,7 +22,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const theme = (await cookies()).get("ramsport-theme")?.value === "dark" ? "dark" : "light";
   return (
     <html lang="en" data-theme={theme}>
-      <body><TooltipProvider>{children}</TooltipProvider></body>
+      <body>
+        <TooltipProvider>{children}</TooltipProvider>
+        <Toaster
+          position="bottom-right"
+          theme={theme}
+          closeButton
+          toastOptions={{ className: "ramsport-toast" }}
+        />
+      </body>
     </html>
   );
 }

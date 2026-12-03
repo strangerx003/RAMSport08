@@ -30,6 +30,7 @@ import { loadDocument, queueDocumentSave, saveDocument } from "@/services/docume
 import { loadProjectRegister } from "@/services/documents/project-register";
 import SaveDialog from "@/components/documents/SaveDialog";
 import type { ExportRow } from "@/components/reporting/ExportDialog";
+import { notifyError } from "@/lib/notify";
 
 const DEFAULT_MISSION_TIME = 1;
 const FMECA_COLUMN_WIDTHS = [118, 112, 96, 78, 112, 118, 112, 104, 126, 82, 92, 58, 58, 92, 76, 72, 38];
@@ -289,8 +290,8 @@ export default function FmecaWorkbench({ documentPath, onReportChange, onModeCha
   }
 
   function importRegister() {
-    if (registerLoading) { setNotice("The project Data Register is still loading — try again in a moment."); return; }
-    if (!register.length) { setNotice("The project Data Register is empty. Add components there first."); return; }
+    if (registerLoading) { notifyError("The Data Register is still loading.", "Try again in a moment."); return; }
+    if (!register.length) { notifyError("The Data Register is empty.", "Add components there first."); return; }
     setRecord(current => {
       const linked = new Map(current.items.filter(item => item.assetId).map(item => [item.assetId as string, item]));
       const manual = current.items.filter(item => !item.assetId);
@@ -305,8 +306,8 @@ export default function FmecaWorkbench({ documentPath, onReportChange, onModeCha
   }
 
   function syncRegister() {
-    if (registerLoading) { setNotice("The project Data Register is still loading — try again in a moment."); return; }
-    if (!register.length) { setNotice("The project Data Register is empty. Add components there first."); return; }
+    if (registerLoading) { notifyError("The Data Register is still loading.", "Try again in a moment."); return; }
+    if (!register.length) { notifyError("The Data Register is empty.", "Add components there first."); return; }
     setRecord(current => {
       const linked = new Map(current.items.filter(item => item.assetId).map(item => [item.assetId as string, item]));
       const manual = current.items.filter(item => !item.assetId);
@@ -325,7 +326,7 @@ export default function FmecaWorkbench({ documentPath, onReportChange, onModeCha
     setSaving(true);
     const saved = await saveDocument(saveTarget, snapshot(), true);
     setSaving(false);
-    if (!saved) { setNotice("Save failed. Your latest changes remain open; check the connection and try again."); return; }
+    if (!saved) { notifyError("Save failed.", "Your latest changes remain open — check the connection and try again."); return; }
     setNotice(`Saved to ${saveTarget}.`);
   }
 

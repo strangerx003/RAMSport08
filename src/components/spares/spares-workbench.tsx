@@ -17,6 +17,7 @@ import { Icons } from "@/lib/icons";
 import { ModuleKpis } from "@/components/layout/header-kpis";
 import SaveDialog from "@/components/documents/SaveDialog";
 import type { ExportRow } from "@/components/reporting/ExportDialog";
+import { notifyError } from "@/lib/notify";
 
 function defaultDocument(): SparesDocument {
   return { formulaVersion: "spares-en50126-3-v1", inputs: { ...DEFAULT_SPARES_INPUTS }, items: [] };
@@ -161,8 +162,8 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
   }
 
   function importRegister() {
-    if (registerLoading) { setNotice("The project Data Register is still loading — try again in a moment."); return; }
-    if (!register.length) { setNotice("The project Data Register is empty. Add components there first."); return; }
+    if (registerLoading) { notifyError("The Data Register is still loading.", "Try again in a moment."); return; }
+    if (!register.length) { notifyError("The Data Register is empty.", "Add components there first."); return; }
     setRecord(current => {
       const linked = new Map(current.items.filter(item => item.assetId).map(item => [item.assetId as string, item]));
       const manual = current.items.filter(item => !item.assetId);
@@ -192,7 +193,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
     setSaving(true);
     const saved = await saveDocument(saveTarget, snapshot(), true);
     setSaving(false);
-    if (!saved) { setNotice("Save failed. Your latest changes remain open; check the connection and try again."); return; }
+    if (!saved) { notifyError("Save failed.", "Your latest changes remain open — check the connection and try again."); return; }
     setNotice(`Saved to ${saveTarget}.`);
   }
 
@@ -280,7 +281,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
               <colgroup>
                 <col style={{ width: 28 }} />
                 <col style={{ width: 76 }} />
-                <col />
+                <col style={{ width: 148 }} />
                 <col style={{ width: 86 }} />
                 <col style={{ width: 48 }} />
                 <col style={{ width: 80 }} />
@@ -290,6 +291,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                 <col style={{ width: 74 }} />
                 <col style={{ width: 82 }} />
                 <col style={{ width: 36 }} />
+                <col />
               </colgroup>
               <thead>
                 <tr>
@@ -304,7 +306,8 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                   <th>Repair (d)</th>
                   <th>Required stock</th>
                   <th>Risk</th>
-                  <th></th>
+                  <th data-no-resize></th>
+                  <th className="spares-filler" data-no-resize aria-hidden="true"/>
                 </tr>
               </thead>
               <tbody>
@@ -329,10 +332,11 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                           </button>
                         </td>
                         <td><button type="button" className="spares-row-delete" onClick={() => removeItem(item.id)} aria-label={`Remove ${item.tag}`}><Icons.trash/></button></td>
+                        <td className="spares-filler" aria-hidden="true"/>
                       </tr>
                       {expanded === item.id && (
                         <tr className="spares-task-row">
-                          <td colSpan={12}>
+                          <td colSpan={13}>
                             <div className="spares-task-editor">
                               <fieldset>
                                 <legend>Procurement and cost</legend>
@@ -389,7 +393,7 @@ export default function SparesWorkbench({ documentPath, onReportChange }: { docu
                     </Fragment>
                   );
                 })}
-                {!record.items.length && <tr><td colSpan={12} className="spares-table-empty">No items. Import the Data Register or add an item manually.</td></tr>}
+                {!record.items.length && <tr><td colSpan={13} className="spares-table-empty">No items. Import the Data Register or add an item manually.</td></tr>}
               </tbody>
             </table>
           </div>

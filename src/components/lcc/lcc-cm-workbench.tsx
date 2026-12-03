@@ -19,6 +19,7 @@ import { Icons } from "@/lib/icons";
 import { ModuleKpis } from "@/components/layout/header-kpis";
 import SaveDialog from "@/components/documents/SaveDialog";
 import type { ExportRow } from "@/components/reporting/ExportDialog";
+import { notifyError } from "@/lib/notify";
 
 const PERIOD_OPTIONS: { key: LccPeriodKey; label: string }[] = [
   { key: "day", label: "1 day" },
@@ -195,8 +196,8 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
   }
 
   function importRegister() {
-    if (registerLoading) { setNotice("The project Data Register is still loading — try again in a moment."); return; }
-    if (!register.length) { setNotice("The project Data Register is empty. Add components there first."); return; }
+    if (registerLoading) { notifyError("The Data Register is still loading.", "Try again in a moment."); return; }
+    if (!register.length) { notifyError("The Data Register is empty.", "Add components there first."); return; }
     setRecord(current => {
       const linked = new Map(current.assets.filter(asset => asset.assetId).map(asset => [asset.assetId as string, asset]));
       const manual = current.assets.filter(asset => !asset.assetId);
@@ -226,7 +227,7 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
     setSaving(true);
     const saved = await saveDocument(saveTarget, snapshot(), true);
     setSaving(false);
-    if (!saved) { setNotice("Save failed. Your latest changes remain open; check the connection and try again."); return; }
+    if (!saved) { notifyError("Save failed.", "Your latest changes remain open — check the connection and try again."); return; }
     setNotice(`Saved to ${saveTarget}.`);
   }
 
@@ -386,7 +387,7 @@ export default function LccCmWorkbench({ documentPath, onReportChange }: { docum
                   <th>Material / repair</th>
                   <th>Labour / repair</th>
                   <th>Remark / note</th>
-                  <th></th>
+                  <th data-no-resize></th>
                 </tr>
               </thead>
               <tbody>

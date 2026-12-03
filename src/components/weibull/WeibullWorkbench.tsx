@@ -23,6 +23,7 @@ import { ModuleKpis } from "@/components/layout/header-kpis";
 import SaveDialog from "@/components/documents/SaveDialog";
 import type { ExportRow } from "@/components/reporting/ExportDialog";
 import WeibullPlot from "./WeibullPlot";
+import { notifyError } from "@/lib/notify";
 
 const DEFAULT_MISSION_TIMES = [100, 500, 1000, 5000, 10000];
 const MATERIAL_COLUMN_DEFAULTS = [34, 154, 148, 62, 52, 94, 98, 84, 96, 118, 34];
@@ -297,7 +298,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
     setSaving(true);
     const saved = await saveDocument(saveTarget, snapshot(), true);
     setSaving(false);
-    if (!saved) { setNotice("Save failed. Your latest changes remain open; check the connection and try again."); return; }
+    if (!saved) { notifyError("Save failed.", "Your latest changes remain open — check the connection and try again."); return; }
     setNotice(`Saved to ${saveTarget}.`);
   }
 
@@ -401,6 +402,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
               <table className="weibull-material-table">
                 <colgroup>
                   {materialColumnWidths.map((width, index) => <col key={`material-col-${index}`} style={{ width }}/>) }
+                  <col className="weibull-filler-col"/>
                 </colgroup>
                 <thead>
                   <tr>
@@ -413,6 +415,7 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
                       className={index >= 5 && index <= 7 ? "weibull-col-calc" : index === 8 || index === 9 ? "weibull-col-policy" : undefined}
                       ariaLabel={label || "Remove"}
                     >{label}</ResizableWeibullHeader>)}
+                    <th className="weibull-filler" data-no-resize aria-hidden="true"/>
                   </tr>
                 </thead>
                 <tbody>
@@ -435,9 +438,10 @@ export default function WeibullWorkbench({ documentPath, onReportChange }: Props
                       </td>
                       <td className="weibull-material-policy weibull-replacement-reliability">{Number.isFinite(life.reliabilityAtReplace) ? `${life.reliabilityAtReplace.toFixed(0)}%` : "—"}</td>
                       <td><button type="button" className="weibull-row-delete" onClick={() => removeLru(lru.id)} aria-label={`Remove row ${index + 1}`}><Icons.trash/></button></td>
+                      <td className="weibull-filler" aria-hidden="true"/>
                     </tr>
                   ))}
-                  {!materialRows.length && <tr><td colSpan={11} className="weibull-table-empty">No LRUs yet. Add one or load the example table.</td></tr>}
+                  {!materialRows.length && <tr><td colSpan={12} className="weibull-table-empty">No LRUs yet. Add one or load the example table.</td></tr>}
                 </tbody>
               </table>
             </div>

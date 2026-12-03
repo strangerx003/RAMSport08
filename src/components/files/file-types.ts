@@ -41,6 +41,26 @@ export function isFolderEntry(entry: FileEntry) {
   return entry.type === "project" || entry.type === "folder";
 }
 
+/** Explorer-style size label. Folders report no size. */
+export function formatFileSize(entry: FileEntry) {
+  if (isFolderEntry(entry) || typeof entry.size !== "number") return "";
+  if (entry.size < 1024) return `${entry.size} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = entry.size / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+export function formatBytes(bytes: number) {
+  if (!bytes) return "0 KB";
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 /** Depth-first list of every entry, used by search results. */
 export function flattenEntries(entries: FileEntry[]): FileEntry[] {
   return entries.flatMap(entry => [entry, ...(entry.children ? flattenEntries(entry.children) : [])]);
@@ -61,23 +81,6 @@ export function findEntry(entries: FileEntry[], path: string): FileEntry | null 
     current = match.children ?? [];
   }
   return match;
-}
-
-export function allFolderPaths(entries: FileEntry[]): string[] {
-  return entries.flatMap(entry => [
-    ...(isFolderEntry(entry) ? [entry.path] : []),
-    ...(entry.children ? allFolderPaths(entry.children) : []),
-  ]);
-}
-
-export function countMatchingEntries(entries: FileEntry[], query: string): number {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return 0;
-  return entries.reduce((total, entry) => {
-    const self = `${entry.name} ${entry.path}`.toLowerCase().includes(needle) ? 1 : 0;
-    const children = entry.children ? countMatchingEntries(entry.children, query) : 0;
-    return total + self + children;
-  }, 0);
 }
 
 export function remapPath(value: string, previousPath: string, nextPath: string) {

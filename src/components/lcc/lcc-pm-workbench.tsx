@@ -20,6 +20,7 @@ import { Icons } from "@/lib/icons";
 import { ModuleKpis } from "@/components/layout/header-kpis";
 import SaveDialog from "@/components/documents/SaveDialog";
 import type { ExportRow } from "@/components/reporting/ExportDialog";
+import { notifyError } from "@/lib/notify";
 
 const PERIOD_OPTIONS: { key: LccPeriodKey; label: string }[] = [
   { key: "day", label: "1 day" },
@@ -217,8 +218,8 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
   }
 
   function importRegister() {
-    if (registerLoading) { setNotice("The project Data Register is still loading — try again in a moment."); return; }
-    if (!register.length) { setNotice("The project Data Register is empty. Add components there first."); return; }
+    if (registerLoading) { notifyError("The Data Register is still loading.", "Try again in a moment."); return; }
+    if (!register.length) { notifyError("The Data Register is empty.", "Add components there first."); return; }
     setRecord(current => {
       const linked = new Map(current.assets.filter(asset => asset.assetId).map(asset => [asset.assetId as string, asset]));
       const manual = current.assets.filter(asset => !asset.assetId);
@@ -248,7 +249,7 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
     setSaving(true);
     const saved = await saveDocument(saveTarget, snapshot(), true);
     setSaving(false);
-    if (!saved) { setNotice("Save failed. Your latest changes remain open; check the connection and try again."); return; }
+    if (!saved) { notifyError("Save failed.", "Your latest changes remain open — check the connection and try again."); return; }
     setNotice(`Saved to ${saveTarget}.`);
   }
 
@@ -362,13 +363,14 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
               <colgroup>
                 <col style={{ width: 26 }} />
                 <col style={{ width: 76 }} />
-                <col />
+                <col style={{ width: 160 }} />
                 <col style={{ width: 86 }} />
                 <col style={{ width: 48 }} />
                 <col style={{ width: 80 }} />
                 <col style={{ width: 62 }} />
                 <col style={{ width: 76 }} />
                 <col style={{ width: 34 }} />
+                <col />
               </colgroup>
               <thead>
                 <tr>
@@ -380,7 +382,8 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
                   <th>Failure rate (1/h)</th>
                   <th>Repair time (h)</th>
                   <th>Maintenance task line</th>
-                  <th></th>
+                  <th data-no-resize></th>
+                  <th className="lcc-pm-filler" data-no-resize aria-hidden="true"/>
                 </tr>
               </thead>
               <tbody>
@@ -400,10 +403,11 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
                         </button>
                       </td>
                       <td><button type="button" className="lcc-pm-row-delete" onClick={() => removeAsset(asset.id)} aria-label={`Remove ${asset.tag}`}><Icons.trash/></button></td>
+                      <td className="lcc-pm-filler" aria-hidden="true"/>
                     </tr>
                     {expanded === asset.id && (
                       <tr className="lcc-pm-task-row">
-                        <td colSpan={9}>
+                        <td colSpan={10}>
                           <div className="lcc-pm-task-editor">
                             <fieldset>
                               <legend>Asset costs ({record.inputs.currency})</legend>
@@ -433,7 +437,7 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
                                   <th>Downtime €/h</th>
                                   <th>Support €</th>
                                   <th>Active</th>
-                                  <th></th>
+                                  <th data-no-resize></th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -461,7 +465,7 @@ export default function LccPmWorkbench({ documentPath, onReportChange }: { docum
                     )}
                   </Fragment>
                 ))}
-                {!record.assets.length && <tr><td colSpan={9} className="lcc-pm-table-empty">No assets. Import the Data Register or add an asset manually.</td></tr>}
+                {!record.assets.length && <tr><td colSpan={10} className="lcc-pm-table-empty">No assets. Import the Data Register or add an asset manually.</td></tr>}
               </tbody>
             </table>
           </div>

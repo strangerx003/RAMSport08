@@ -1,0 +1,279 @@
+# RAMSport — Update Log
+
+Running record of changes made to the app. Newest first. This file is a
+working log, not a release note: it lists what changed, where, and how it was
+verified.
+
+> **Deployment status:** this log is committed with the release that ships to
+> GitHub and `ramsport08.vercel.app`.
+
+---
+
+## 2026-12-03 — Independent review fixes and release verification
+
+Two independent reviewers audited the release (Files/errors/tooltips, and
+column resizing/tagline/responsive layout); a third adjudicator compared their
+reports, rejected one false positive, and ruled on what had to change before
+deploy. Both requirement violations it found are fixed below.
+
+### Adjudicated must-fix items
+
+| Area | Change | File |
+| --- | --- | --- |
+| Data Register scrolling | Removed the `@container (min-width:1060px) { overflow-x: clip }` rule that clipped a user-widened column at desktop width. The pane keeps `overflow-x: auto`, so the table scrolls in place. Verified by dragging a column +240 px: pane `scrollWidth 1267 > clientWidth 1124`, document overflow 0. | `src/styles/register.css` |
+| Workbench errors | Save failures in Weibull, FMECA, LCC-PM, LCC-CM and Spare Parts now call `notifyError` instead of writing into the status bar. "Data Register still loading / empty" import guards toast too. Success messages stay in the status bar. | `src/components/{weibull,fmeca,lcc,spares}/*.tsx` |
+| CSV import errors | Data Register's `showNotice(..., "error")` now routes to `notifyError`; the inline notice bar is success-only and announces via `role="status"`. | `src/app/(workspace)/data-register/page.tsx` |
+| Action columns | Empty delete/action headers in LCC-PM, LCC-CM and Spare Parts are marked `data-no-resize`, so the generic enhancer no longer puts a drag handle on a 34 px action cell. | `src/components/{lcc,spares}/*.tsx` |
+
+### Files module review fixes
+
+- Preview failures now raise **one** Sonner toast per file and leave the pane in a
+  neutral state; the inline `.file-preview-warning` branch is gone.
+- Tooltip policy corrected: removed tooltips from the labelled Rename / Share /
+  Delete buttons, removed the duplicate native title on New tab, added Radix
+  tooltips to Close tab and More actions. Verified in Chrome: "Close tab"
+  tooltip renders at 29 px and More actions still opens its menu.
+- Space toggles the focused row's checkbox (Windows Explorer behaviour); sort
+  headers expose `aria-pressed` with descriptive labels; command/status bars are
+  `role="status" aria-live="polite"`; admin revoke/remove buttons gained
+  `aria-label`.
+- Sharing a file now copies a link to its containing folder instead of an
+  invalid `?folder=<file>` URL.
+- Removed unused `notifySuccess`, `allFolderPaths` and `countMatchingEntries`
+  helpers flagged by the reviewer.
+
+### Adjudicator false positives / accepted risks
+
+- The suspected `workspace-theme.css` grid override is **not** a defect: the
+  Files rule has four class-equivalents against three, so the five-column
+  Explorer grid wins on specificity.
+- Remaining "should" items are logged, not blockers: the tab strip is a single
+  functional location (New/Close reset to Home), icon tiles are not thumbnails,
+  and three tables rely on the runtime `min-width:0` injection rather than an
+  explicit filler column. Each is cosmetic and the resize matrix passes.
+
+### Verification
+
+- `npm run typecheck` passes.
+- `ramsport-audit.mjs`: **84 route/viewport checks, 0 findings**.
+- `probe-resize-matrix.mjs`: **0 findings** across every table, both directions.
+- `probe-register-scroll.mjs`: in-pane scrolling confirmed after widening.
+- Landing tagline: 3 lines at 360/390/430, document overflow 0.
+
+---
+
+## 2026-12-02 — Error toasts, hover tooltips, Windows 11 Files explorer
+
+### Error feedback
+
+All operational errors now surface as Sonner toasts instead of inline banners,
+using the supplied toast surface and motion, with **no undo action**. Errors
+report what failed; success confirmations stay in the existing status bars.
+
+| Area | Change | File |
+| --- | --- | --- |
+| Shared helper | `notifyError(message, description?)` wraps `toast.error` with the app duration (5.2 s) and no action button. | `src/lib/notify.ts` |
+| Toaster | One `<Toaster position="bottom-right">` at the root, themed from the current `data-theme`, with the close button and `ramsport-toast` class. | `src/app/layout.tsx` |
+| Sign-in | Wrong credentials, missing fields and connection failures toast; the `?error=` redirect message also toasts. | `src/components/auth/LoginScreen.tsx` |
+| Save dialog | Workspace read, folder/project creation and save failures toast; field-level validation remains inline so the message stays next to the input. | `src/components/documents/SaveDialog.tsx` |
+| Export dialog | Preview and generation failures toast with the next step in the description. | `src/components/reporting/ExportDialog.tsx` |
+| Profile | Load/save/photo errors toast; “Profile saved.” remains a status message. | `src/app/(workspace)/profile/page.tsx` |
+| Admin | Directory, create/remove user and subscriber errors toast; success notices remain. | `src/app/(workspace)/admin/page.tsx` |
+
+### Hover tooltips
+
+Icon-only controls in the Files module (back / forward / up / refresh, tab
+controls, New/Rename/Share/Delete/Sort/View/More, view toggles, preview close
+and the pane resizer) use the Radix `Tooltip` pattern: a short label plus the
+keyboard shortcut where one exists. Tooltips are not added to labelled buttons,
+so the pattern stays purposeful rather than noisy.
+
+### Files module — Windows 11 Explorer
+
+The module is rebuilt as a native-feeling Explorer surface while keeping the
+server-backed file operations:
+
+- **Tab strip** with the current location, close button and new-tab action.
+- **Command bar** — New (project / folder / document), Rename, Share, Delete,
+  Sort, View and a More menu (refresh, copy path, select all, clear selection).
+- **Address bar** with Home breadcrumb, clickable path segments and a search
+  box.
+- **Navigation pane** — Quick access (Home, Recent), Projects, This PC and a
+  flat storage summary.
+- **Details list** — checkbox column, Name / Date modified / Type / Size
+  headers, sortable columns, 32 px rows, Windows selection tint and row hover.
+- **Status bar** — item and selection counts, contextual message, Details /
+  Large icons / Preview toggles.
+- Light and dark palettes follow the Windows system colours rather than the
+  marketing palette; the workspace-theme `!important` rules are overridden
+  only inside `.fb-explorer`.
+
+Phones drop the checkbox column (16 px is not a comfortable touch target) and
+keep single-column Name rows; the command bar collapses to icons at ≤ 1040 px.
+
+Files: `src/components/files/FileManager.tsx`,
+`src/components/files/FileBrowser.tsx`, `src/components/files/file-types.ts`,
+`src/styles/files-explorer.css` (imported last from `globals.css`).
+
+### Verification
+
+- `npm run typecheck` passes.
+- `ramsport-audit.mjs`: **84 route/viewport checks, 0 findings** (phone tap
+  targets in Files fixed by hiding the checkbox column and enlarging the tab
+  close / status view buttons at ≤ 760 px).
+- `probe-resize-matrix.mjs`: **0 findings** across every table, both drag
+  directions.
+- Files screenshots at 1440 / 1024 / 390, light and dark: toolbar rows 44 px,
+  details header 30 px, rows 32 px, header and row columns aligned
+  (`28 / 1fr / 150 / 130 / 90`), document `overflowX: 0`.
+- Toast captured at 1280 px in both themes: error type, no undo action.
+- Tooltip captured over Back: dark surface, 29 px high, positioned above the
+  control.
+
+---
+
+## 2026-12-02 — Excel-style column resizing + tagline in metadata/footer
+
+### Column resizing
+
+Dragging a column boundary now changes **only that column**, the way a
+spreadsheet behaves. Neighbouring columns keep their pixel width. Spare width
+is absorbed by an invisible trailing filler column where the table defines one;
+once the filler is used up, the table grows and scrolls inside its own pane
+instead of squeezing anything else.
+
+| Area | Change | File |
+| --- | --- | --- |
+| Generic resizer | Tables without a filler column now drop `min-width:100%` and use `width:fit-content` when enhanced, so a compressed column shrinks the sheet rather than forcing Chrome to spread the difference across every neighbour. `fit-content` (rather than `max-content`) is deliberate: max-content lets long nowrap text impose a minimum width and the column then refuses to compress. The minimum column width was lowered from 56 px to 28 px so narrow numeric/icon columns can also be compressed. | `src/components/ui/resizable-tables.tsx`, `src/styles/globals.css` |
+| Duplicate handles | FMECA and Weibull render their own resize handles. The generic enhancer now recognises those classes and no longer adds a second handle that fought over the same column. | `src/components/ui/resizable-tables.tsx` |
+| Weibull - material life | Added a trailing filler column, made the explicit LRU column widths authoritative (`fit-content` + `min-width:100%`), and moved the custom handle inside the header edge (`right:0`) so it is reliably hittable. Resizing left/right now moves only the target column and the filler. | `src/components/weibull/WeibullWorkbench.tsx`, `src/styles/weibull.css` |
+| MIL-HDBK-217F — parts | Replaced percentage header widths with a pixel `colgroup` plus a trailing filler column. Widening or narrowing Reference / Model / Qty / λp no longer resizes the other columns. | `src/components/mil217f/Mil217fWorkbench.tsx`, `src/styles/mil217f.css` |
+| Data Register | The filler column opts out of the generic width lock, so compressing a column grows the filler instead of squeezing the neighbouring columns. | `src/app/(workspace)/data-register/page.tsx` |
+| FMECA | Custom handle moved inside the header edge and the duplicate generic handle removed; columns now resize cleanly. | `src/styles/fmeca.css` |
+
+Verified with Playwright drag probes on Data Register, Weibull, MIL-217F,
+FMECA, LCC-PM, LCC-CM and Spare Parts at 1440 px: a +60 / −40 px drag (and
+larger +300 / +500 px drags) changes the target column (plus the invisible
+filler) only; every other content column keeps its width. The full matrix
+probe (`probe-resize-matrix.mjs`) reports **0 findings**. `npm run typecheck`
+passes and the 84-check responsive audit still reports 0 findings.
+
+### Tagline
+
+The quote **“Prove reliability. Defend availability. Sign off safety.”** is now
+used in three places:
+
+- the landing hero (three lines, third line emphasised);
+- the landing page metadata title and description (`src/app/page.tsx`);
+- the footer strapline (`src/components/marketing/LandingPage.tsx`).
+
+---
+
+## 2026-12-01 — Responsive alignment pass (phones → desktop) + landing refresh
+
+### 1. Landing page
+
+| Area | Change | File |
+| --- | --- | --- |
+| Hero headline | Replaced with the three-line tagline **"Prove reliability. Defend availability. Sign off safety."** (third line emphasised). Responsive sizing with a small-phone override; stays on three lines from 360px to desktop. | `src/components/marketing/LandingPage.tsx`, `src/styles/landing.css` |
+| Secondary CTA | “Contact availability” → **“Talk to our team”**. The old label read like a status flag rather than an action. | `src/components/marketing/LandingPage.tsx` |
+| Contact copy | Clarified what the form is for: *“Contact us about application access, subscriptions, demonstrations or project workflows.”* | `src/components/marketing/LandingPage.tsx` |
+| Contact form | The “(optional)” hint on *Organisation* forced its own grid row, so that field started lower than *Name*. Labels are now flex rows with the hint inline, and every input starts at the same height. | `src/styles/landing.css` |
+| Mobile nav | The hamburger used to sit directly beside the wordmark on phones. The bar now uses `justify-content: space-between`, so the logo is left and the menu button is right. | `src/styles/landing.css` |
+| Tablet nav | Between 761 and 1180 px the full link row collided with the wordmark (brand wrapped to three lines, “Contact” ran into “Sign in”). The nav now collapses to the menu button at ≤ 1180 px, and on tablets the menu opens as a 320 px card anchored under the header instead of a full-width sheet. | `src/styles/landing.css` |
+| Module list | LCC-PM and LCC-CM added to the workspace list; summary counts now read 9 connected tools / 2 specialist modules in development (11 entries). | `src/components/marketing/LandingPage.tsx` |
+
+Verified at 360 / 390 / 430 px: no horizontal overflow, headline renders on
+exactly three lines at every width, nav items aligned.
+
+### 2. Workspace modules — the mobile/tablet alignment fixes
+
+The core fault: module shells reserved a **fixed 44 px toolbar row**, but
+toolbars are allowed to wrap. Wherever a toolbar wrapped, its second row was
+painted over the panel beneath it (clearest on MIL-HDBK-217F and RBD at
+390 px, and on MIL-HDBK-217F at 768 / 1024 px).
+
+| # | Fix | Where |
+| --- | --- | --- |
+| a | Module shells now use `grid-template-rows: auto minmax(0,1fr)` (plus the status-bar and register variants), so the toolbar row grows to the height of a wrapped toolbar at **all widths**, not just phones. | `src/styles/workspace-theme.css` |
+| b | Shells are pinned to a single `minmax(0,1fr)` column. Previously the implicit `auto` column grew to the widest child (a long select, a wide table) and pushed the whole module past the viewport. | `src/styles/workspace-theme.css` |
+| c | Below 1200 px the per-module shell minimum widths (940 / 980 / 880 / 780 / 760 px) are dropped (`--wb-min-width: 0`). Tablet portrait and small-laptop windows no longer scroll the entire workspace sideways; each table keeps its own scrollbar and each toolbar wraps. | `src/styles/workspace-theme.css` |
+| d | Toolbar children and inline fields may shrink (`min-width:0; max-width:100%`), and their selects/inputs flex instead of forcing an overflow. | `src/styles/workspace-theme.css` |
+| e | **FMECA** on phones: the shell stops being a fixed-height grid and flows in the page; KPI cards become a 2-column grid, result values wrap instead of ellipsing, and the worksheet keeps a usable 340 px scroll height instead of collapsing to a few pixels. | `src/styles/workspace-theme.css` |
+| f | **MIL-HDBK-217F** on phones: parts panel and results stack; panel headings grow with their copy (`auto` header row, 240 px parts table, auto footnote). | `src/styles/workspace-theme.css` |
+| g | **Weibull** material heading stacks into one column on phones instead of squeezing the title and horizon into two narrow columns. | `src/styles/workspace-theme.css` |
+| h | **RBD / FTA** body drops to one column on phones so the diagram canvas owns its own panning. | `src/styles/workspace-theme.css` |
+
+Wide data tables (Data Register, FMECA worksheet, Weibull LRU table,
+MIL-217F parts, LCC-PM/LCC-CM, Spares) intentionally keep horizontal
+scrolling **inside their own pane**; that is the correct pattern for editable
+spreadsheets and was confirmed reachable by swipe.
+
+### 3. Touch targets (phones)
+
+Raised to a comfortable size without changing desktop density:
+
+- account menu trigger 30 → 36 px square;
+- breadcrumb links get a 30 px hit area;
+- RBD/FTA zoom `−` / `+` buttons 18×22 → 30×30; slider 24 px tall;
+- register filter 22 → 28 px;
+- every toolbar button / select / text input in the module toolbars is at
+  least 32 px tall;
+- Files toolbar buttons, search and breadcrumbs ≥ 32 px.
+
+Files: `src/styles/workspace-theme.css`.
+
+### 4. First-paint skeleton
+
+`.app-loading-shell` got a phone layout (64 px rail, warm palette, single
+column, shorter skeletons) in both themes, replacing the legacy blue shell
+that flashed before hydration.
+
+File: `src/styles/workspace-theme.css`.
+
+### 5. Dev-server config
+
+Added `allowedDevOrigins: ["127.0.0.1", "localhost"]` so the Playwright audit
+can hydrate the workspace against `next dev`.
+
+File: `next.config.ts`.
+
+### 6. Diagnostics tooling (local only)
+
+New scripts under `scripts/diagnostics/` (not imported by the app):
+
+| Script | Purpose |
+| --- | --- |
+| `ramsport-audit.mjs` | 14 routes × 6 viewports (360/390/430/768/1024/1440). Reports document overflow, header/topbar collisions, elements painted past the edge or clipped by an unscrollable pane, small tap targets, KPI strip scrolling, plus landing/login overflow and screenshots. Writes `rows.json`. |
+| `snap-mobile.mjs` | Dark + light phone screenshots of the key routes (width is an argument). |
+| `snap-wide.mjs` | Tablet/desktop screenshots at chosen widths. |
+| `snap-landing.mjs` | Section-by-section landing screenshots at a chosen width. |
+| `probe.mjs` / `probe-768.mjs` | Box-model probes for a route at a width (rects, grid tracks, overflow). |
+| `probe-resize.mjs` / `probe-resize-matrix.mjs` | Drag a column boundary and report which columns changed; the matrix version runs every table on the data-heavy routes in both directions and flags neighbour movement. |
+| `probe-mil217f.mjs` | Focused 390 px measurement of the MIL-217F shell. |
+
+### Verification
+
+- `ramsport-audit.mjs` against `http://localhost:3000`: **84 route/viewport
+  checks, 0 findings** (no document-level horizontal overflow, no overlapping
+  header/toolbar items, no unreachable clipped controls, no undersized tap
+  targets).
+- Landing headline: three lines, `overflow: 0` at 360 / 390 / 430.
+- Landing navigation: brand and menu button aligned at 360 / 390 / 768 / 1024;
+  menu card opens correctly; no overflow at 360–1440.
+- Screenshot review: landing (hero, modules, contact, footer), Dashboard,
+  Data Register, RBD, FTA, Weibull, MIL-STD-217F, FMECA, LCC-PM, LCC-CM,
+  Spare Parts — at 360, 390, 768, 1024, 1440, dark and light.
+- `npm run typecheck` passes.
+
+---
+
+## Earlier in the same cycle
+
+- Light theme: replaced washed-out slate/teal ink with readable charcoal/clay
+  values across the workspace; contrast audit clean in dark and light.
+- Module toolbars were allowed to wrap and the header KPI strip was given its
+  own row so long values are never clipped.
+- Sidebar navigation highlight now tracks the active route.
+- `src/styles/workspace-theme.css` is the single override layer for these
+  adjustments; module stylesheets keep their own internal layout rules.

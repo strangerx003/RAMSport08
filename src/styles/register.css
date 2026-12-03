@@ -23,12 +23,9 @@
   padding-bottom: 0;
 }
 
-/* The nine standard columns fit inside a full desktop workspace. Clip the
-   sub-pixel border rounding there; at narrower widths the normal horizontal
-   scrollbar remains so no data column becomes inaccessible. */
-@container (min-width: 1060px) {
-  .register-table-wrap { overflow-x: clip; }
-}
+/* The nine standard columns fit inside a full desktop workspace, but a column
+   widened by the user can exceed it. Keep the normal horizontal scrollbar at
+   every width so no data column becomes inaccessible. */
 
 
 /* ---------------------------------------------------------------- toolbar */

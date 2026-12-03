@@ -8,6 +8,7 @@ import { AppDialogProvider, useAppDialog } from "@/components/ui/app-dialog";
 import { AccountSession, getAccountSession } from "@/services/auth/session";
 import BrandLogo from "@/components/brand/BrandLogo";
 import { createUser, isBuiltInAccount, listUsers, removeUser, StoredUser, USERS_UPDATED_EVENT } from "@/services/auth/users";
+import { notifyError } from "@/lib/notify";
 
 function formatCreated(value: string) {
   const date = new Date(value);
@@ -33,7 +34,6 @@ function AdminContent() {
   const [subscriberEmail, setSubscriberEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -61,7 +61,7 @@ function AdminContent() {
           }),
         ])
           .then(([users, subscribers, enquiries]) => { if (active) { setUsers(users); setSubscribers(subscribers); setEnquiries(enquiries); } })
-          .catch((issue: unknown) => { if (active) setError(issue instanceof Error ? issue.message : "The user directory could not be read."); });
+          .catch((issue: unknown) => { if (active) notifyError(issue instanceof Error ? issue.message : "The user directory could not be read."); });
       };
       refresh();
       window.addEventListener(USERS_UPDATED_EVENT, refresh);
@@ -72,7 +72,6 @@ function AdminContent() {
   async function addUser(event: FormEvent) {
     event.preventDefault();
     if (!session) return;
-    setError("");
     setNotice("");
     setBusy(true);
     try {
@@ -82,7 +81,7 @@ function AdminContent() {
       setPassword("");
       setNotice(`${created.username} can now sign in to RAMSport.`);
     } catch (issue) {
-      setError(issue instanceof Error ? issue.message : "The user could not be created.");
+      notifyError(issue instanceof Error ? issue.message : "The user could not be created.");
     } finally {
       setBusy(false);
     }
@@ -97,19 +96,18 @@ function AdminContent() {
       tone: "danger",
     });
     if (!confirmed) return;
-    setError("");
     setNotice("");
     try {
       await removeUser(target.id, session.accountId);
       setUsers(await listUsers());
       setNotice(`${target.username} was removed.`);
     } catch (issue) {
-      setError(issue instanceof Error ? issue.message : "The user could not be removed.");
+      notifyError(issue instanceof Error ? issue.message : "The user could not be removed.");
     }
   }
 
   async function authorizeCloudSubscriber(event: FormEvent) {
-    event.preventDefault(); setError(""); setNotice(""); setBusy(true);
+    event.preventDefault(); setNotice(""); setBusy(true);
     try {
       const response = await fetch("/api/admin/subscribers", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: subscriberEmail }) });
       const result = await response.json() as { access?: SubscriberAccess; error?: string };
@@ -117,7 +115,7 @@ function AdminContent() {
       setSubscribers(current => [...current.filter(item => item.emailKey !== result.access!.emailKey), result.access!]);
       setSubscriberEmail("");
       setNotice(`${result.access.email} can now sign in with ${result.access.provider === "google" ? "Google" : result.access.provider === "microsoft" ? "Microsoft" : "their cloud provider"}.`);
-    } catch (issue) { setError(issue instanceof Error ? issue.message : "Subscriber access could not be added."); } finally { setBusy(false); }
+    } catch (issue) { notifyError(issue instanceof Error ? issue.message : "Subscriber access could not be added."); } finally { setBusy(false); }
   }
 
   async function revokeCloudSubscriber(target: SubscriberAccess) {
@@ -125,7 +123,7 @@ function AdminContent() {
     if (!confirmed) return;
     const response = await fetch("/api/admin/subscribers", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: target.email }) });
     const result = await response.json() as { error?: string };
-    if (!response.ok) { setError(result.error || "Subscriber access could not be revoked."); return; }
+    if (!response.ok) { notifyError(result.error || "Subscriber access could not be revoked."); return; }
     setSubscribers(current => current.filter(item => item.emailKey !== target.emailKey));
     setNotice(`${target.email} can no longer sign in.`);
   }
@@ -139,7 +137,6 @@ function AdminContent() {
           <section className="admin-users-card">
             <h2>Add a user</h2>
             <p className="admin-hint">These credentials sign in to the RAMSport workspace.</p>
-            {error && <div className="admin-error" role="alert">{error}</div>}
             {notice && <div className="admin-success" role="status">{notice}</div>}
             <form onSubmit={addUser}>
               <label>Username
@@ -164,7 +161,7 @@ function AdminContent() {
                 <span className="admin-user-avatar">{subscriber.provider === "google" ? "G" : subscriber.provider === "microsoft" ? "M" : "@"}</span>
                 <span className="admin-user-copy"><strong>{subscriber.email}</strong><small>{subscriber.provider === "google" ? "Google Drive" : subscriber.provider === "microsoft" ? "Microsoft OneDrive" : "Cloud provider selected at sign-in"}</small></span>
                 <span className="admin-role">Active</span>
-                <button className="admin-remove" type="button" onClick={() => void revokeCloudSubscriber(subscriber)} title={`Revoke ${subscriber.email}`}><Icons.logout/></button>
+                <button className="admin-remove" type="button" onClick={() => void revokeCloudSubscriber(subscriber)} aria-label={`Revoke ${subscriber.email}`} title={`Revoke ${subscriber.email}`}><Icons.logout/></button>
               </li>)}
             </ul>
           </section>
@@ -182,7 +179,7 @@ function AdminContent() {
                     <small>Added {formatCreated(user.createdAt)}{user.createdBy !== "system" ? ` by ${user.createdBy}` : ""}</small>
                   </span>
                   <span className={`admin-role${privileged ? " admin" : ""}`}>{privileged ? "Admin" : "User"}</span>
-                  <button className="admin-remove" type="button" onClick={() => void deleteUser(user)} disabled={!removable} title={removable ? `Remove ${user.username}` : "This account cannot be removed"}>
+                  <button className="admin-remove" type="button" onClick={() => void deleteUser(user)} disabled={!removable} aria-label={removable ? `Remove ${user.username}` : "This account cannot be removed"} title={removable ? `Remove ${user.username}` : "This account cannot be removed"}>
                     <Icons.logout/>
                   </button>
                 </li>;

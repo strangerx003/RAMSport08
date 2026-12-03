@@ -357,8 +357,16 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
 
           <div className="mil217f-table-scroll">
             <table className="mil217f-parts-table">
+              <colgroup>
+                <col style={{ width: 126 }}/>
+                <col style={{ width: 146 }}/>
+                <col style={{ width: 52 }}/>
+                <col style={{ width: 74 }}/>
+                <col style={{ width: 30 }}/>
+                <col className="mil217f-filler-col"/>
+              </colgroup>
               <thead>
-                <tr><th>Reference</th><th>Model</th><th>Qty</th><th>λp ×10⁻⁶/h</th><th aria-label="Remove"/></tr>
+                <tr><th>Reference</th><th>Model</th><th>Qty</th><th>λp ×10⁻⁶/h</th><th aria-label="Remove"/><th className="mil217f-filler" data-no-resize aria-hidden="true"/></tr>
               </thead>
               <tbody>
                 {record.parts.map(part => {
@@ -374,12 +382,13 @@ export default function Mil217fWorkbench({ documentPath, onReportChange }: Props
                       <td><input type="number" min="1" step="1" value={part.quantity} onChange={event => updatePart(part.id, { quantity: Math.max(1, Math.round(Number(event.target.value) || 1)) })} aria-label="Quantity" onClick={event => event.stopPropagation()}/></td>
                       <td className="computed">{result ? result.lambdaP.toExponential(3) : "—"}</td>
                       <td><button type="button" className="mil217f-row-delete" onClick={event => { event.stopPropagation(); removePart(part.id); }} aria-label={`Remove ${part.reference}`}><Icons.trash/></button></td>
+                      <td className="mil217f-filler" aria-hidden="true"/>
                     </tr>
                   );
                 })}
-                {!record.parts.length && <tr><td colSpan={5} className="mil217f-table-empty">No parts yet. Import the Data Register or add a part.</td></tr>}
               </tbody>
             </table>
+            {!record.parts.length && <p className="mil217f-table-empty">No parts yet. Import the Data Register or add a part.</p>}
           </div>
 
           <div className="mil217f-input-footer">

@@ -577,3 +577,118 @@ html:not([data-theme="dark"]) .app-layout .page-content .resizable-table :is(.ta
 html:not([data-theme="dark"]) .app-layout .page-content .profile-form input{border-color:#deddda!important;color:#2b2a26!important}
 html:not([data-theme="dark"]) .app-layout .page-content .profile-form input[readonly]{background:#f4f3f0!important;color:#76716a!important}
 html:not([data-theme="dark"]) .app-layout .page-content .avatar-stock legend{color:#76716a!important}
+
+/* --------------------------------------------------------------------------
+   Loading scaffold
+   --------------------------------------------------------------------------
+   The boot shell kept the old navy rail and a 236 px sidebar on phones. Warm
+   it to the workspace palette and collapse it to the same 64 px rail the live
+   layout uses below 760 px.
+   -------------------------------------------------------------------------- */
+.app-loading-shell{background:#f7f7f5!important}
+.app-loading-shell aside{background:#fff!important}
+.app-loading-shell aside [data-slot="skeleton"]{background:#ece9e4!important}
+.app-loading-shell main>[data-slot="skeleton"]{background:#e3e0db!important}
+.app-loading-shell main>div [data-slot="skeleton"]{background:#ece9e4!important}
+html[data-theme="dark"] .app-loading-shell{background:#191919!important}
+html[data-theme="dark"] .app-loading-shell aside{background:#1e1e1e!important}
+html[data-theme="dark"] .app-loading-shell aside [data-slot="skeleton"]{background:#333!important}
+html[data-theme="dark"] .app-loading-shell main>[data-slot="skeleton"]{background:#333!important}
+html[data-theme="dark"] .app-loading-shell main>div [data-slot="skeleton"]{background:#2a2a2a!important}
+@media(max-width:760px){
+  .app-loading-shell{grid-template-columns:64px minmax(0,1fr)!important}
+  .app-loading-shell aside{padding:18px 8px!important}
+  .app-loading-shell aside [data-slot="skeleton"]{height:30px!important;margin-bottom:11px!important;border-radius:6px!important}
+  .app-loading-shell aside [data-slot="skeleton"]:first-child{height:34px!important;margin-bottom:26px!important}
+  .app-loading-shell main{padding:16px 14px!important}
+  .app-loading-shell main>div{grid-template-columns:1fr!important;gap:10px!important;margin-top:20px!important}
+  .app-loading-shell main>div [data-slot="skeleton"]{height:96px!important}
+}
+
+/* --------------------------------------------------------------------------
+   Phone workbench layout
+   --------------------------------------------------------------------------
+   Below 760 px every module toolbar wraps so no control is hidden. The shells
+   used to keep a fixed 44 px toolbar row, so a wrapped toolbar painted over
+   the panel beneath it. The first row is now sized to its content, and the
+   panes may shrink instead of forcing the module wider than the phone.
+   -------------------------------------------------------------------------- */
+/* The module shells are single-column grids, but an implicit `auto` column
+   grows to the widest child (a long toolbar field or table) and then clips.
+   Pin the column to the shell width so every pane can shrink and scroll
+   internally instead. */
+.app-layout .page-content > :is(.workbench,.register-workbench,.fmeca-workbench,.mil217f-workbench,.weibull-workbench,.lcc-pm-workbench,.lcc-cm-workbench,.spares-workbench){grid-template-columns:minmax(0,1fr)!important}
+
+/* The first (toolbar) row grows to the height of a wrapped toolbar at every
+   width. The shells used to pin it to 44 px, so wherever a toolbar wrapped its
+   second row painted over the panel beneath it. */
+.app-layout .page-content > :is(.workbench,.fmeca-workbench,.mil217f-workbench,.weibull-workbench){grid-template-rows:auto minmax(0,1fr)!important}
+.app-layout .page-content > .register-workbench{grid-template-rows:auto minmax(0,1fr) 30px!important}
+.app-layout .page-content > :is(.fmeca-workbench,.mil217f-workbench,.weibull-workbench):has(:is(.fmeca-statusbar,.mil217f-statusbar,.weibull-statusbar)){grid-template-rows:auto 26px minmax(0,1fr)!important}
+
+/* Under 1200 px the module panels are already fluid and each table owns its
+   own scrollbar, so the shell minimum widths only create a sideways-scrolling
+   workspace on tablets and small laptops. Drop them there. */
+@media (max-width: 1200px) {
+  .main-area > .page-content > :is(.workbench,.register-workbench,.weibull-workbench,.mil217f-workbench,.fmeca-workbench,.lcc-pm-workbench,.lcc-cm-workbench,.spares-workbench){
+    --wb-min-width:0px!important;
+    min-width:0!important;
+  }
+}
+
+@media (max-width: 760px) {
+  .app-layout .page-content > :is(.workbench,.fmeca-workbench,.mil217f-workbench,.register-workbench){
+    grid-template-columns:minmax(0,1fr)!important;
+    min-width:0!important;
+    max-width:100%!important;
+  }
+  .app-layout .page-content > .register-workbench{grid-template-rows:auto minmax(280px,60vh) 30px!important}
+  .app-layout .page-content > :is(.weibull-workbench,.lcc-pm-workbench,.lcc-cm-workbench,.spares-workbench){min-width:0!important;max-width:100%!important}
+
+  /* Toolbar controls shrink into the wrapped row instead of forcing the whole
+     workbench wider than the phone. */
+  .app-layout .page-content :is(.register-toolbar,.workbench-toolbar,.fmeca-toolbar,.mil217f-toolbar,.weibull-toolbar,.lcc-pm-toolbar,.lcc-cm-toolbar,.spares-toolbar) > *{min-width:0!important;max-width:100%!important}
+  .app-layout .page-content :is(.mil217f-inline-field,.weibull-inline-field,.lcc-pm-inline-field,.lcc-cm-inline-field,.spares-inline-field){min-width:0!important;max-width:100%!important}
+  .app-layout .page-content :is(.mil217f-inline-field,.weibull-inline-field,.lcc-pm-inline-field,.lcc-cm-inline-field,.spares-inline-field) :is(select,input){min-width:0!important;max-width:100%!important;flex:1 1 auto!important;width:auto!important}
+
+  /* The diagram owns its own panning; the shell should not need a sideways
+     scroll to reach the canvas. */
+  .app-layout .page-content .workbench .workbench-body{grid-template-columns:minmax(0,1fr)!important}
+
+  /* Comfortable touch targets for controls that were 17-30 px tall. */
+  .app-layout .topbar .account-trigger{min-width:36px!important;min-height:36px!important}
+  .app-layout .document-path :is(a,span){display:inline-flex!important;align-items:center!important;min-height:30px!important}
+  .app-layout .page-content .zoom-control button{width:30px!important;height:30px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+  .app-layout .page-content .zoom-control input[type="range"]{height:24px!important}
+  .app-layout .page-content .register-filter{width:28px!important;height:28px!important}
+  .app-layout .page-content :is(.weibull-toolbar,.fmeca-toolbar,.mil217f-toolbar,.register-toolbar,.workbench-toolbar,.lcc-pm-toolbar,.lcc-cm-toolbar,.spares-toolbar) :is(button,select,input:not([type="checkbox"]):not([type="radio"])){min-height:32px!important}
+  .app-layout .page-content :is(.mil217f-button,.lcc-pm-button,.lcc-cm-button,.spares-button,.weibull-button,.fmeca-button,.mil217f-head-actions button,.register-search input){min-height:32px!important}
+  .app-layout .page-content :is(.file-manager-toolbar,.fb-commandbar) :is(button,input:not([type="checkbox"]):not([type="radio"])){min-height:32px!important}
+  .app-layout .page-content .fb-crumb{min-height:32px!important}
+
+  /* FMECA: let the worksheet flow in the page. Keeping the fixed shell height
+     squeezed the failure-mode table to a couple of pixels once the KPI cards
+     wrapped onto extra rows. */
+  .app-layout .page-content > .fmeca-workbench{height:auto!important;min-height:0!important;overflow:visible!important}
+  .app-layout .page-content .fmeca-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important}
+  .app-layout .page-content .fmeca-main{overflow:visible!important;min-width:0!important}
+  .app-layout .page-content .fmeca-sheet-scroll{min-width:0!important;max-width:100%!important}
+  .app-layout .page-content .fmeca-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .app-layout .page-content .fmeca-result-card strong{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+  .app-layout .page-content .fmeca-sheet-scroll{height:340px!important;flex:none!important}
+  .app-layout .page-content .fmeca-side{max-height:none!important}
+
+  /* MIL-HDBK-217F: the parts panel and the results panel stack in the page so
+     neither is compressed into the other. Headings grow with their copy. */
+  .app-layout .page-content > .mil217f-workbench{height:auto!important;min-height:0!important;overflow:visible!important}
+  .app-layout .page-content .mil217f-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important}
+  .app-layout .page-content .mil217f-main{min-width:0!important}
+  .app-layout .page-content .mil217f-parts-panel{max-height:none!important;grid-template-rows:auto 240px auto!important}
+  .app-layout .page-content .mil217f-panel-head{height:auto!important;min-height:44px!important;padding-block:8px!important}
+  .app-layout .page-content .mil217f-main{overflow:visible!important}
+
+  /* Weibull material heading stacks instead of squeezing into two narrow
+     columns. */
+  .app-layout .page-content .weibull-material-head{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:5px!important}
+  .app-layout .page-content .weibull-material-horizon{text-align:left!important}
+}
