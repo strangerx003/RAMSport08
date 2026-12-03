@@ -9,6 +9,37 @@ verified.
 
 ---
 
+## 2026-12-03 — Files refinement pass
+
+Follow-up to the Windows 11 Explorer rebuild: the module now matches Explorer's
+open gesture and drops chrome that did not belong to the application.
+
+### Behaviour and layout
+
+| Area | Change | File |
+| --- | --- | --- |
+| Opening | Single click only selects a row or card (so the preview pane can follow it). Folders and documents open on **double-click**, matching Windows Explorer; Enter and the context-menu Open action still work for the keyboard. The checkbox cell swallows double-clicks so ticking a box never navigates. | `src/components/files/FileBrowser.tsx` |
+| Columns | Details columns are proportional instead of letting Name absorb the row: `28px / 1.5fr Name / 1fr Date modified / 0.55fr Type / 0.42fr Size` (at 1440 px this measured 28 / 381 / 254 / 140 / 107). Type is now a narrow, content-appropriate column. At ≤ 900 px the list keeps checkbox + Name + Type; at ≤ 760 px it keeps Name only. | `src/styles/files-explorer.css` |
+| Tabs | Removed the decorative location tab strip (and its close/new-tab buttons) from both the component and the stylesheet. | `src/components/files/FileManager.tsx`, `src/styles/files-explorer.css` |
+| Navigation | Removed the This PC block. The pane is now Quick access (Home, Recent) + Projects only. When there is no project, the Projects section reads **Empty**; when projects exist, their names are listed. | `src/components/files/FileManager.tsx` |
+| App-file size | Replaced the provider-style storage card (and its quota bar) with the size occupied by RAMSport's own files. Shown only on Home and a project's main folder; it reflects the selected file or folder, otherwise the whole project/home. Subfolders and search/recent results do not show it. | `src/components/files/FileManager.tsx` |
+| Empty states | Removed “Browse all files” wording. Empty Recent, Home and folder locations now say **Empty** with one short supporting line. | `src/components/files/FileManager.tsx` |
+
+### Verification
+
+- `npm run typecheck` passes.
+- `probe-files-refinements.mjs`: single click stays on Home (`singleClickStayed:
+  true`), double-click opens the project, size summary reads `This project` on
+  the project root and `File selected` for a selected document, and a subfolder
+  hides the summary while showing the `Empty` state.
+- `probe-files-responsive.mjs` at 390 / 768 / 1024 / 1440 px: `overflowX: 0`,
+  32 px rows, no tab strip, and the expected columns at each breakpoint
+  (390: Name only; 768: check + Name + Type; 1024/1440: all five).
+- `ramsport-audit.mjs`: **84 route/viewport checks, 0 findings**.
+- `probe-resize-matrix.mjs`: **0 findings** across every table.
+
+---
+
 ## 2026-12-03 — Independent review fixes and release verification
 
 Two independent reviewers audited the release (Files/errors/tooltips, and

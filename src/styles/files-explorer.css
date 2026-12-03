@@ -1,9 +1,9 @@
 /* ----------------------------------------------------------------------------
    Files — Windows 11 Explorer surface
    ----------------------------------------------------------------------------
-   The Files module follows the Windows 11 Explorer arrangement: tabs, a command
-   bar, an address bar with search, a navigation pane, a details list with a
-   checkbox column, and a status bar with view controls. Colours use the Windows
+   The Files module follows the Windows 11 Explorer arrangement: a command bar,
+   an address bar with search, a navigation pane, a details list with a checkbox
+   column, and a status bar with view controls. Colours use the Windows
    system palette rather than the RAMSport marketing palette so the module feels
    native in both light and dark mode.
    ------------------------------------------------------------------------- */
@@ -49,67 +49,6 @@ html[data-theme="dark"] .file-manager.fb-shell.fb-explorer {
   --fb-accent-ink: #062b40;
   box-shadow: 0 12px 32px rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .3) !important;
 }
-
-/* ---------------------------------------------------------------- tab strip */
-.file-manager.fb-shell.fb-explorer .fb-tabs {
-  flex: 0 0 auto;
-  min-height: 38px;
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  padding: 6px 8px 0;
-  border-bottom: 1px solid var(--fb-line);
-  background: var(--fb-bg) !important;
-}
-.file-manager.fb-shell.fb-explorer .fb-tab {
-  min-width: 168px;
-  max-width: min(260px, 42vw);
-  height: 32px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 4px 0 10px;
-  border: 1px solid var(--fb-line);
-  border-bottom-color: transparent;
-  border-radius: 6px 6px 0 0;
-  background: var(--fb-surface) !important;
-  color: var(--fb-ink) !important;
-  font-size: 12px;
-}
-.file-manager.fb-shell.fb-explorer .fb-tab-icon {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 17px;
-  display: grid;
-  place-items: center;
-  color: var(--fb-accent);
-}
-.file-manager.fb-shell.fb-explorer .fb-tab-icon svg { width: 15px; height: 15px; }
-.file-manager.fb-shell.fb-explorer .fb-tab-icon.project,
-.file-manager.fb-shell.fb-explorer .fb-tab-icon.folder { color: #d99a1a; }
-.file-manager.fb-shell.fb-explorer .fb-tab-label {
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.file-manager.fb-shell.fb-explorer .fb-tab-close,
-.file-manager.fb-shell.fb-explorer .fb-tab-new {
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--fb-muted);
-  cursor: pointer;
-}
-.file-manager.fb-shell.fb-explorer .fb-tab-close { width: 24px; height: 24px; }
-.file-manager.fb-shell.fb-explorer .fb-tab-close svg { width: 13px; height: 13px; }
-.file-manager.fb-shell.fb-explorer .fb-tab-new { width: 30px; height: 30px; margin: 0 0 1px 2px; }
-.file-manager.fb-shell.fb-explorer .fb-tab-new svg { width: 15px; height: 15px; }
-.file-manager.fb-shell.fb-explorer .fb-tab-close:hover,
-.file-manager.fb-shell.fb-explorer .fb-tab-new:hover { background: var(--fb-hover); color: var(--fb-ink); }
 
 /* ------------------------------------------------------------- command bar */
 .file-manager.fb-shell.fb-explorer .fb-toolbar {
@@ -317,8 +256,14 @@ html[data-theme="dark"] .file-manager.fb-shell.fb-explorer {
   font-size: 10px;
   font-style: normal;
 }
-.file-manager.fb-shell.fb-explorer .fb-side-pc { margin-top: 2px; }
-.file-manager.fb-shell.fb-explorer .fb-storage {
+.file-manager.fb-shell.fb-explorer .fb-side-empty {
+  margin: 2px 8px 0 !important;
+  color: var(--fb-faint) !important;
+  font-size: 11px !important;
+}
+/* App-file occupancy for the current location or selection. This is not a
+   cloud quota: RAMSport reports only the bytes used by its own documents. */
+.file-manager.fb-shell.fb-explorer .fb-size-summary {
   margin-top: auto;
   display: flex;
   align-items: flex-start;
@@ -330,18 +275,10 @@ html[data-theme="dark"] .file-manager.fb-shell.fb-explorer {
   background: transparent !important;
   color: var(--fb-muted);
 }
-.file-manager.fb-shell.fb-explorer .fb-storage-icon svg { width: 16px; height: 16px; color: var(--fb-accent); }
-.file-manager.fb-shell.fb-explorer .fb-storage-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.file-manager.fb-shell.fb-explorer .fb-storage-copy b { color: var(--fb-ink); font-size: 11px; font-weight: 600; }
-.file-manager.fb-shell.fb-explorer .fb-storage-copy small { color: var(--fb-faint); font-size: 10px; }
-.file-manager.fb-shell.fb-explorer .fb-storage-bar {
-  height: 4px;
-  margin-top: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--fb-line);
-}
-.file-manager.fb-shell.fb-explorer .fb-storage-bar i { display: block; height: 100%; border-radius: 2px; background: var(--fb-accent); }
+.file-manager.fb-shell.fb-explorer .fb-size-summary-icon svg { width: 16px; height: 16px; color: var(--fb-accent); }
+.file-manager.fb-shell.fb-explorer .fb-size-summary-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.file-manager.fb-shell.fb-explorer .fb-size-summary-copy b { color: var(--fb-ink); font-size: 11px; font-weight: 600; }
+.file-manager.fb-shell.fb-explorer .fb-size-summary-copy small { color: var(--fb-faint); font-size: 10px; }
 
 /* ---------------------------------------------------------------- details */
 .file-manager.fb-shell.fb-explorer .fb-main {
@@ -355,7 +292,7 @@ html[data-theme="dark"] .file-manager.fb-shell.fb-explorer {
   flex: 0 0 auto;
   height: 30px !important;
   display: grid !important;
-  grid-template-columns: 28px minmax(0, 1fr) 150px 130px 90px !important;
+  grid-template-columns: 28px minmax(150px, 1.5fr) minmax(110px, 1fr) minmax(80px, 0.55fr) minmax(64px, 0.42fr) !important;
   gap: 0 !important;
   align-items: center;
   padding: 0 8px !important;
@@ -414,7 +351,7 @@ html[data-theme="dark"] .file-manager.fb-shell.fb-explorer {
   width: 100%;
   min-height: 32px !important;
   display: grid !important;
-  grid-template-columns: 28px minmax(0, 1fr) 150px 130px 90px !important;
+  grid-template-columns: 28px minmax(150px, 1.5fr) minmax(110px, 1fr) minmax(80px, 0.55fr) minmax(64px, 0.42fr) !important;
   gap: 0 !important;
   align-items: center;
   padding: 0 8px !important;
@@ -615,8 +552,8 @@ html[data-theme="dark"] .app-layout .page-content .file-manager.fb-shell.fb-expl
   color: var(--fb-ink) !important;
   box-shadow: none !important;
 }
-html:not([data-theme="dark"]) .app-layout .page-content .file-manager.fb-shell.fb-explorer :is(.fb-toolbar,.fb-commandbar,.fb-navigation-row,.fb-sidebar,.fb-status,.fb-tabs),
-html[data-theme="dark"] .app-layout .page-content .file-manager.fb-shell.fb-explorer :is(.fb-toolbar,.fb-commandbar,.fb-navigation-row,.fb-sidebar,.fb-status,.fb-tabs) {
+html:not([data-theme="dark"]) .app-layout .page-content .file-manager.fb-shell.fb-explorer :is(.fb-toolbar,.fb-commandbar,.fb-navigation-row,.fb-sidebar,.fb-status),
+html[data-theme="dark"] .app-layout .page-content .file-manager.fb-shell.fb-explorer :is(.fb-toolbar,.fb-commandbar,.fb-navigation-row,.fb-sidebar,.fb-status) {
   border-color: var(--fb-line) !important;
   background: var(--fb-bg) !important;
 }
@@ -712,7 +649,7 @@ html[data-theme="dark"] .app-layout .page-content .file-manager.fb-shell.fb-expl
 }
 @media (max-width: 900px) {
   .file-manager.fb-shell.fb-explorer .fb-columns,
-  .file-manager.fb-shell.fb-explorer .fb-row { grid-template-columns: 28px minmax(0, 1fr) 130px !important; }
+  .file-manager.fb-shell.fb-explorer .fb-row { grid-template-columns: 28px minmax(0, 1fr) minmax(78px, 110px) !important; }
   .file-manager.fb-shell.fb-explorer .fb-columns > :nth-child(3),
   .file-manager.fb-shell.fb-explorer .fb-columns > :nth-child(5),
   .file-manager.fb-shell.fb-explorer .fb-row > :nth-child(3),
@@ -729,13 +666,16 @@ html[data-theme="dark"] .app-layout .page-content .file-manager.fb-shell.fb-expl
   .file-manager.fb-shell.fb-explorer .fb-columns,
   .file-manager.fb-shell.fb-explorer .fb-row { grid-template-columns: minmax(0, 1fr) !important; }
   .file-manager.fb-shell.fb-explorer .fb-columns { height: 34px !important; }
-  /* Phones drop the checkbox column: the 16 px box is below a comfortable
-     touch target, and tapping a row still selects it for the preview pane. */
+  /* Phones keep the name column only: the checkbox and secondary columns are
+     below a comfortable touch size, and tapping still selects the row. */
   .file-manager.fb-shell.fb-explorer .fb-columns > :nth-child(1),
-  .file-manager.fb-shell.fb-explorer .fb-row > :nth-child(1) { display: none; }
+  .file-manager.fb-shell.fb-explorer .fb-columns > :nth-child(3),
   .file-manager.fb-shell.fb-explorer .fb-columns > :nth-child(4),
-  .file-manager.fb-shell.fb-explorer .fb-row > :nth-child(4) { display: none; }
-  .file-manager.fb-shell.fb-explorer .fb-tab-close { width: 30px; height: 30px; }
+  .file-manager.fb-shell.fb-explorer .fb-columns > :nth-child(5),
+  .file-manager.fb-shell.fb-explorer .fb-row > :nth-child(1),
+  .file-manager.fb-shell.fb-explorer .fb-row > :nth-child(3),
+  .file-manager.fb-shell.fb-explorer .fb-row > :nth-child(4),
+  .file-manager.fb-shell.fb-explorer .fb-row > :nth-child(5) { display: none; }
   .file-manager.fb-shell.fb-explorer .fb-status { height: 36px !important; gap: 10px; }
   .file-manager.fb-shell.fb-explorer .fb-status-view { width: 32px; height: 32px; }
   .file-manager.fb-shell.fb-explorer .fb-status-message { display: none; }

@@ -20,7 +20,6 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
-  HardDrive,
   Home,
   LayoutGrid,
   Microchip,
@@ -35,7 +34,7 @@ import {
 } from "lucide-react";
 import { Icons } from "@/lib/icons";
 import { documentHref } from "@/lib/document-context";
-import { formatModified } from "@/lib/format";
+import { formatBytes, formatModified } from "@/lib/format";
 import { notifyError } from "@/lib/notify";
 import { isDiagramState, isFmecaDocument, isMil217fDocument, isWeibullDocument } from "@/data/workspace";
 import type { FmecaDocument, Mil217fDocument } from "@/data/workspace";
@@ -47,7 +46,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useAppDialog } from "@/components/ui/app-dialog";
 import FileBrowser, { type BrowserView } from "./FileBrowser";
 import DiagramPreview from "./DiagramPreview";
-import { findEntry, flattenEntries, formatBytes, isFolderEntry, parentPath, remapPath, TYPE_LABELS, type FileEntry } from "./file-types";
+import { findEntry, flattenEntries, isFolderEntry, parentPath, remapPath, TYPE_LABELS, type FileEntry } from "./file-types";
 
 type StorageStats = { projects: number; files: number; bytes: number };
 type FilesPayload = { entries: FileEntry[]; recent: FileEntry[]; stats: StorageStats };
@@ -78,6 +77,16 @@ function sortEntries(entries: FileEntry[], sort: SortMode) {
 }
 
 /** Explorer-style size labels live with the shared file types. */
+
+/** Total bytes for one entry, summing a folder's descendants. */
+function entryBytes(entry: FileEntry): number {
+  if (isFolderEntry(entry)) return (entry.children ?? []).reduce((total, child) => total + entryBytes(child), 0);
+  return typeof entry.size === "number" ? entry.size : 0;
+}
+
+function totalBytes(entries: FileEntry[]): number {
+  return entries.reduce((total, entry) => total + entryBytes(entry), 0);
+}
 
 async function readPayload<T>(response: Response) {
   const data = await response.json() as T & { error?: string };
@@ -352,6 +361,20 @@ export default function FileManager() {
   const showPath = searching || place === "recent";
   const selectedEntry = useMemo(() => selectedPath ? findEntry(entries, selectedPath) : null, [entries, selectedPath]);
   const checkedSet = useMemo(() => new Set(checkedPaths), [checkedPaths]);
+  // Size is shown only where the location is meaningful: Home and a project's
+  // main folder. It reflects the selected item when there is one.
+  const currentDepth = currentFolder.split("/").filter(Boolean).length;
+  const sizeSummaryVisible = !searching && place === "browse" && currentDepth <= 1;
+  const sizeSummaryBytes = selectedEntry
+    ? entryBytes(selectedEntry)
+    : currentEntry
+      ? entryBytes(currentEntry)
+      : totalBytes(entries);
+  const sizeSummaryNote = selectedEntry
+    ? `${isFolderEntry(selectedEntry) ? "Folder" : "File"} selected`
+    : currentEntry
+      ? "This project"
+      : `${stats.files} app file${stats.files === 1 ? "" : "s"}`;
   const allChecked = displayEntries.length > 0 && displayEntries.every(entry => checkedSet.has(entry.path));
   const someChecked = checkedPaths.length > 0 && !allChecked;
 
@@ -717,7 +740,6 @@ export default function FileManager() {
     }
   }
 
-  const title = searching ? "Search results" : place === "recent" ? "Recent files" : currentEntry?.name ?? "All files";
   const subtitle = searching
     ? `${displayEntries.length} item${displayEntries.length === 1 ? "" : "s"} matching “${searchTerm}”`
     : place === "recent"
@@ -796,7 +818,7 @@ export default function FileManager() {
           </button>)}
         </div>
         {previewChildren.length > 14 && <p className="file-preview-note">+ {previewChildren.length - 14} more item{previewChildren.length - 14 === 1 ? "" : "s"} in the browser.</p>}
-      </> : <p className="file-preview-note">{overviewEntry ? "This folder is empty. Use New folder or New document to add something." : "No projects yet. Create your first RAMSport project to begin."}</p>}
+      </> : <p className="file-preview-note">{overviewEntry ? "Empty." : "Empty. Create a project to begin."}</p>}
     </div>
   </>;
 
@@ -834,9 +856,8 @@ export default function FileManager() {
     if (place === "recent") {
       return <div className="fb-empty">
         <span className="fb-empty-icon"><Icons.clock aria-hidden="true"/></span>
-        <h3>No recent files</h3>
-        <p>Documents you open from the workbenches appear here.</p>
-        <div className="fb-empty-actions"><Button variant="outline" onClick={() => navigate("")}>Browse all files</Button></div>
+        <h3>Empty</h3>
+        <p>No recently opened files.</p>
       </div>;
     }
     if (!currentFolder) {
@@ -844,7 +865,7 @@ export default function FileManager() {
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon"><Icons.folder aria-hidden="true"/></EmptyMedia>
-            <EmptyTitle>No projects yet</EmptyTitle>
+            <EmptyTitle>Empty</EmptyTitle>
             <EmptyDescription>Create a project to hold your Data Register, diagrams, analyses and worksheets.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
@@ -855,8 +876,8 @@ export default function FileManager() {
     }
     return <div className="fb-empty">
       <span className="fb-empty-icon"><FolderOpen aria-hidden="true"/></span>
-      <h3>This folder is empty</h3>
-      <p>There is nothing inside {currentEntry?.name ?? "this folder"} yet. Add a subfolder or create a document here.</p>
+      <h3>Empty</h3>
+      <p>Nothing is in this location yet. Add a subfolder or create a document here.</p>
       <div className="fb-empty-actions">
         <Button onClick={() => void createFolderInline()}><Icons.plus/><span>New folder</span></Button>
         <Button variant="outline" onClick={() => void createDocumentInline("data")}><Icons.file/><span>New document</span></Button>
@@ -870,27 +891,6 @@ export default function FileManager() {
     style={{ "--fb-preview-width": `${previewWidth}px` } as CSSProperties}
     aria-label="RAMSport file manager"
   >
-    <div className="fb-tabs" role="tablist" aria-label="Open locations">
-      <div className="fb-tab fb-tab-active" role="tab" aria-selected="true">
-        <span className={`fb-tab-icon ${searching ? "search" : place === "recent" ? "recent" : currentEntry?.type ?? "project"}`}>
-          {searching ? <Icons.search aria-hidden="true"/> : place === "recent" ? <Icons.clock aria-hidden="true"/> : currentEntry ? entryIcon(currentEntry.type) : <Icons.grid aria-hidden="true"/>}
-        </span>
-        <span className="fb-tab-label">{title}</span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button type="button" className="fb-tab-close" onClick={() => navigate("")} aria-label="Close tab"><X/></button>
-          </TooltipTrigger>
-          <TooltipContent>Close tab</TooltipContent>
-        </Tooltip>
-      </div>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button type="button" className="fb-tab-new" onClick={() => navigate("")} aria-label="New tab"><Plus/></button>
-        </TooltipTrigger>
-        <TooltipContent>New tab</TooltipContent>
-      </Tooltip>
-    </div>
-
     <header className="file-manager-toolbar fb-toolbar">
       <div className="fb-navigation-row">
         <div className="file-nav fb-nav">
@@ -1035,20 +1035,15 @@ export default function FileManager() {
             onClick={() => jumpTo(project.path)}
             title={project.path}
           ><Folder aria-hidden="true"/><span>{project.name}</span><em>{project.children?.length ?? 0}</em></button>)}
-          {!projects.length && !loading && <button type="button" className="fb-side-link fb-side-create" onClick={() => void createProjectInline()}><Plus aria-hidden="true"/><span>New project</span></button>}
+          {!projects.length && !loading && <p className="fb-side-empty">Empty</p>}
         </div>
-        <div className="fb-side-block fb-side-pc">
-          <p className="fb-side-title">This PC</p>
-          <button type="button" className="fb-side-link" onClick={() => navigate("")}><HardDrive aria-hidden="true"/><span>Workspace</span></button>
-        </div>
-        <div className="fb-storage">
-          <span className="fb-storage-icon"><HardDrive aria-hidden="true"/></span>
-          <div className="fb-storage-copy">
-            <b>RAMSport storage</b>
-            <small>{formatBytes(stats.bytes)} used · {stats.files} file{stats.files === 1 ? "" : "s"}</small>
-            <span className="fb-storage-bar"><i style={{ width: `${Math.min(100, Math.max(2, Math.round((stats.bytes / (25 * 1024 * 1024)) * 100)))}%` }}/></span>
+        {sizeSummaryVisible && <div className="fb-size-summary" title={selectedEntry?.path || currentFolder || "RAMSport files"}>
+          <span className="fb-size-summary-icon"><Folder aria-hidden="true"/></span>
+          <div className="fb-size-summary-copy">
+            <b>{formatBytes(sizeSummaryBytes)}</b>
+            <small>{sizeSummaryNote}</small>
           </div>
-        </div>
+        </div>}
       </aside>
 
       <div className="fb-main">

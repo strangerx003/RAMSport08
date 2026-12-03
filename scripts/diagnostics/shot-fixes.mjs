@@ -34,8 +34,8 @@ const menuOpen = await page.evaluate(() => Boolean(document.querySelector('[data
 await page.screenshot({ path: `${out}/fix-more-menu.png` });
 await page.keyboard.press("Escape");
 
-// 2. Close-tab control has a tooltip.
-await page.locator(".fb-tab-close").hover();
+// 2. A status-bar view control has a tooltip.
+await page.locator('.fb-status-view[aria-label="Details view"]').hover();
 await page.waitForTimeout(800);
 const closeTip = await page.evaluate(() => {
   const el = document.querySelector('[data-slot="tooltip-content"]');

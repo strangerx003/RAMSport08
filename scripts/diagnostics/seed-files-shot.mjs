@@ -51,7 +51,7 @@ const metrics = await page.evaluate(() => {
 console.log(JSON.stringify(metrics));
 
 // Open the demo project and capture the details list.
-await page.locator(".fb-row", { hasText: projectName }).first().click();
+await page.locator(".fb-row", { hasText: projectName }).first().dblclick();
 await page.waitForTimeout(900);
 await page.screenshot({ path: `${out}/1440_light_project.png` });
 

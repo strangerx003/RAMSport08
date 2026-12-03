@@ -266,6 +266,7 @@ export default function FileBrowser({
         event.stopPropagation();
         onToggleChecked?.(entry.path);
       }}
+      onDoubleClick={event => event.stopPropagation()}
       onKeyDown={event => {
         if (event.key !== " " && event.key !== "Enter") return;
         event.preventDefault();
@@ -300,14 +301,9 @@ export default function FileBrowser({
           className={cn("fb-row", selectedPath === entry.path && "selected", checkedPaths?.has(entry.path) && "checked")}
           data-type={entry.type}
           title={entry.path}
-          onClick={() => {
-            onSelect(entry);
-            // Folders open on a single click, like a web file browser; files
-            // are selected so the preview pane can show their contents.
-            if (folder) onOpen(entry);
-          }}
+          onClick={() => onSelect(entry)}
           onDoubleClick={event => {
-            if (folder) return;
+            // Windows Explorer opens both folders and documents on double-click.
             event.preventDefault();
             onOpen(entry);
           }}
@@ -358,12 +354,8 @@ export default function FileBrowser({
           className={cn("fb-card", selectedPath === entry.path && "selected", checkedPaths?.has(entry.path) && "checked")}
           data-type={entry.type}
           title={entry.path}
-          onClick={() => {
-            onSelect(entry);
-            if (folder) onOpen(entry);
-          }}
+          onClick={() => onSelect(entry)}
           onDoubleClick={event => {
-            if (folder) return;
             event.preventDefault();
             onOpen(entry);
           }}
